@@ -1,0 +1,333 @@
+import React, { memo, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { Autoplay } from 'swiper/modules';
+import 'swiper/css';
+
+import Container from '../../../components/common/Container';
+import Image from '../../../components/common/Image';
+import Button from '../../../components/common/Button';
+
+import { configData } from '../../../utils/apiData';
+
+
+const CATEGORIES = [
+    { id: 'steel-coils', name: 'Steel Coils', image: 'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&w=600&q=80', path: '/product?category=Steel%20Coils' },
+    { id: 'alloy-sheets', name: 'Alloy Sheets', image: 'https://images.unsplash.com/photo-1535813547-99c456a41d4a?auto=format&fit=crop&w=600&q=80', path: '/product?category=Alloy%20Sheets' },
+    { id: 'pvc-curtains', name: 'PVC Curtains', image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=600&q=80', path: '/product?category=PVC%20Curtains' },
+    { id: 'industrial-pipes', name: 'Metal Pipes', image: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80', path: '/product?category=Metal%20Pipes' },
+    { id: 'fasteners', name: 'Brackets', image: 'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?auto=format&fit=crop&w=600&q=80', path: '/product?category=Brackets' },
+    { id: 'freight', name: 'Logistics', image: 'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=600&q=80', path: '/product?category=Logistics' },
+];
+
+/* ------------------- Type 1 Slides ------------------- */
+const TYPE1_SLIDES = [
+    {
+        id: 1,
+        tag: 'Industrial Precision',
+        title: 'High-Grade Metals & Vinyl Solutions',
+        buttonText: 'Explore Collection',
+        path: '/product',
+        image: 'https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=1600&q=80',
+        alt: 'High-Grade Metals and Industrial Manufacturing'
+    },
+    {
+        id: 2,
+        tag: 'Global Supply Chain',
+        title: 'Built for Commercial Reliability',
+        buttonText: 'Request a Quote',
+        path: '/connect',
+        image: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1600&q=80',
+        alt: 'Global Logistics and Warehouse Supply'
+    }
+];
+
+/* ------------------- Type 2 Slides ------------------- */
+const TYPE2_SLIDES = [
+    {
+        id: 1,
+        title: 'PRECISION\nINDUSTRIAL METALS &\nALLOYS',
+        buttonText: 'Explore Collection',
+        path: '/product',
+        image: 'https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=1600&q=80',
+        alt: 'Precision Industrial Metals and Alloys'
+    },
+    {
+        id: 2,
+        title: 'ENGINEERED FOR\nGLOBAL ENTERPRISE',
+        buttonText: 'Contact Sales',
+        path: '/connect',
+        image: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1600&q=80',
+        alt: 'Engineered for Global Enterprise'
+    }
+];
+
+/* ========================================================
+   TYPE 1: Centered Scandinavian Furniture Swiper UI
+   ======================================================== */
+const Type1SlideItem = memo(({ slide, onNavigate }) => {
+    const handleButtonClick = useCallback((e) => {
+        e?.stopPropagation?.();
+        onNavigate(slide.path);
+    }, [onNavigate, slide.path]);
+
+    return (
+        <div
+            className="w-full relative overflow-hidden cursor-pointer h-600"
+            onClick={() => onNavigate(slide.path)}
+        >
+            <Image src={slide.image} alt={slide.alt} className="w-full h-full object-cover flex filter-b4" loading="eager" />
+
+            <div
+                className='absolute top-0 left-0 w-full h-full'
+            >
+                <div className='flex items-center justify-center h-full'>
+                    <div className='pt-30 sm-pt-20'>
+                        <p className="text-white font-500 headpara-text uppercase text-center">
+                            {slide.tag}
+                        </p>
+                        <h2 className="text-white font-600 large-text uppercase mt-2 text-center">
+                            {slide.title}
+                        </h2>
+                        <Button text={slide.buttonText} version="v1" bg="white" color="dark" className="rounded-30 font-500 mx-auto flex mt-16" onClick={handleButtonClick} />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+});
+Type1SlideItem.displayName = 'Type1SlideItem';
+
+const Type1Swiper = memo(({ onNavigate }) => {
+    const [swiper, setSwiper] = useState(null);
+    const [activeIndex, setActiveIndex] = useState(0);
+
+    const handleSlideChange = useCallback((s) => setActiveIndex(s.realIndex), []);
+    const handlePrev = useCallback(() => swiper?.slidePrev(), [swiper]);
+    const handleNext = useCallback(() => swiper?.slideNext(), [swiper]);
+    const handleDot = useCallback((idx) => swiper?.slideToLoop(idx), [swiper]);
+
+    return (
+        <div className="w-full relative overflow-hidden">
+            <Swiper onSwiper={setSwiper} onSlideChange={handleSlideChange} modules={[Autoplay]} slidesPerView={1} loop autoplay={{ delay: 4500, disableOnInteraction: false, pauseOnMouseEnter: true }} speed={600} className="w-full overflow-hidden">
+                {TYPE1_SLIDES.map((slide) => (
+                    <SwiperSlide key={slide.id}>
+                        <Type1SlideItem slide={slide} onNavigate={onNavigate} />
+                    </SwiperSlide>
+                ))}
+            </Swiper>
+
+            <div style={{ position: 'absolute', bottom: '24px', left: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', zIndex: 10, pointerEvents: 'auto', userSelect: 'none' }}>
+                <button type="button" aria-label="Previous" onClick={handlePrev} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px', opacity: 0.85 }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {TYPE1_SLIDES.map((_, idx) => (
+                        <button key={idx} type="button" aria-label={`Slide ${idx + 1}`} onClick={() => handleDot(idx)} style={{ width: idx === activeIndex ? '36px' : '7px', height: idx === activeIndex ? '4px' : '7px', borderRadius: idx === activeIndex ? '3px' : '50%', backgroundColor: idx === activeIndex ? '#ffffff' : 'rgba(255, 255, 255, 0.55)', border: 'none', padding: 0, cursor: 'pointer', transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)' }} />
+                    ))}
+                </div>
+                <button type="button" aria-label="Next" onClick={handleNext} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px', opacity: 0.85 }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+            </div>
+        </div>
+    );
+});
+Type1Swiper.displayName = 'Type1Swiper';
+
+/* ========================================================
+   TYPE 2: Luxury Audio Elegance Swiper UI
+   ======================================================== */
+const Type2SlideItem = memo(({ slide, onNavigate }) => {
+    const handleButtonClick = useCallback((e) => {
+        e?.stopPropagation?.();
+        onNavigate(slide.path);
+    }, [onNavigate, slide.path]);
+
+    return (
+        <div
+            className="w-full relative overflow-hidden cursor-pointer h-650"
+            onClick={() => onNavigate(slide.path)}
+        >
+            <Image src={slide.image} alt={slide.alt} className="w-full h-full object-cover filter-b5 flex" loading="eager" />
+            <div className='absolute bottom-0 left-0 w-full z-20'>
+                <Container>
+                    <div className='flex sm-grid-cols-1 items-end justify-between w-full pb-80'>
+                        <h2
+                            className="text-white font-600 large-text uppercase w-50 sm-w-full"
+                        >
+                            {slide.title}
+                        </h2>
+
+                        <Button
+                            text={slide.buttonText}
+                            version="v1"
+                            bg="white"
+                            color="dark"
+                            className='rounded-30 font-500 w-max sm-mt-16'
+                            onClick={handleButtonClick}
+                        />
+                    </div>
+                </Container>
+            </div>
+        </div>
+    );
+});
+Type2SlideItem.displayName = 'Type2SlideItem';
+
+const Type2Swiper = memo(({ onNavigate }) => {
+    const [swiper, setSwiper] = useState(null);
+    const [activeIndex, setActiveIndex] = useState(0);
+
+    const handleSlideChange = useCallback((s) => setActiveIndex(s.realIndex), []);
+    const handlePrev = useCallback(() => swiper?.slidePrev(), [swiper]);
+    const handleNext = useCallback(() => swiper?.slideNext(), [swiper]);
+    const handleDot = useCallback((idx) => swiper?.slideToLoop(idx), [swiper]);
+
+    return (
+        <div className="w-full relative">
+            <Swiper onSwiper={setSwiper} onSlideChange={handleSlideChange} modules={[Autoplay]} slidesPerView={1} loop autoplay={{ delay: 5000, disableOnInteraction: false, pauseOnMouseEnter: true }} speed={700} className="w-full overflow-hidden">
+                {TYPE2_SLIDES.map((slide) => (
+                    <SwiperSlide key={slide.id}>
+                        <Type2SlideItem slide={slide} onNavigate={onNavigate} />
+                    </SwiperSlide>
+                ))}
+            </Swiper>
+
+            <div
+                style={{
+                    position: 'absolute',
+                    bottom: '22px',
+                    left: 0,
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    zIndex: 10,
+                    pointerEvents: 'auto',
+                    userSelect: 'none'
+                }}
+            >
+                <Container>
+                    <div className='w-full flex items-center justify-between'>
+                        <button
+                            type="button"
+                            aria-label="Previous slide"
+                            onClick={handlePrev}
+                            style={{ background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px', opacity: 0.85, transition: 'opacity 0.2s' }}
+                            onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
+                            onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.85')}
+                        >
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <line x1="19" y1="12" x2="5" y2="12" />
+                                <polyline points="12 19 5 12 12 5" />
+                            </svg>
+                        </button>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            {TYPE2_SLIDES.map((_, idx) => {
+                                const isActive = idx === activeIndex;
+                                return (
+                                    <button
+                                        key={idx}
+                                        type="button"
+                                        aria-label={`Slide ${idx + 1}`}
+                                        onClick={() => handleDot(idx)}
+                                        style={{
+                                            width: isActive ? '8px' : '5px',
+                                            height: isActive ? '8px' : '5px',
+                                            borderRadius: '50%',
+                                            backgroundColor: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.45)',
+                                            outline: isActive ? '2px solid rgba(255,255,255,0.7)' : 'none',
+                                            outlineOffset: '2px',
+                                            border: 'none',
+                                            padding: 0,
+                                            cursor: 'pointer',
+                                            transition: 'all 0.25s ease'
+                                        }}
+                                    />
+                                );
+                            })}
+                        </div>
+
+                        <button
+                            type="button"
+                            aria-label="Next slide"
+                            onClick={handleNext}
+                            style={{ background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px', opacity: 0.85, transition: 'opacity 0.2s' }}
+                            onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
+                            onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.85')}
+                        >
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                                <polyline points="12 5 19 12 12 19" />
+                            </svg>
+                        </button>
+                    </div>
+                </Container>
+            </div>
+        </div>
+    );
+});
+Type2Swiper.displayName = 'Type2Swiper';
+
+/* ------------------- Category Section ------------------- */
+const CategorySection = memo(({ onNavigate, className = '' }) => {
+    const handleClick = useCallback((path) => onNavigate(path), [onNavigate]);
+
+    return (
+        <div className={`grid-cols-6 md-grid-cols-4 sm-grid-cols-2 gap-12 w-full ${className}`}>
+            {CATEGORIES.map((cat) => (
+                <div key={cat.id} onClick={() => handleClick(cat.path)} className="bg-white rounded-5 p-10 cursor-pointer">
+                    <Image src={cat.image} alt={cat.name} className="object-cover flex w-full h-150 bg-forth bordb" loading="lazy" />
+                    <div className="flex items-center justify-between w-full mt-6">
+                        <p className="font-500 para-text text-dark">{cat.name}</p>
+                        <Button icon="ChevronRight" version="icon" variant="outline" border="tertiary" bg="transparent" color="gray" className="rounded-30" onClick={(e) => { e?.stopPropagation?.(); handleClick(cat.path); }} />
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+});
+CategorySection.displayName = 'CategorySection';
+
+/* ========================================================
+   Root HeroBanner Component
+   ======================================================== */
+const BANNER_MAP = {
+    1: Type1Swiper,
+    2: Type2Swiper
+};
+
+const HeroBanner = memo(() => {
+    const navigate = useNavigate();
+    const handleNavigate = useCallback((path) => navigate(path), [navigate]);
+
+    const heroConfig = configData?.HeroBanner?.[0] || configData?.HeroBanner || {};
+    const heroBannerType = heroConfig.HeroBannerType ?? 1;
+    const heroBannerCat = Boolean(heroConfig.HeroBannerCat);
+    const catShow = heroConfig.CatShow !== false;
+
+    const ActiveBanner = BANNER_MAP[heroBannerType] || Type1Swiper;
+
+    return (
+        <div className="w-full">
+            {!catShow ? (
+                <ActiveBanner onNavigate={handleNavigate} />
+            ) : heroBannerCat ? (
+                <>
+                    <CategorySection onNavigate={handleNavigate} className="mb-15" />
+                    <ActiveBanner onNavigate={handleNavigate} />
+                </>
+            ) : (
+                <>
+                    <ActiveBanner onNavigate={handleNavigate} />
+                    <CategorySection onNavigate={handleNavigate} className="mt-15" />
+                </>
+            )}
+        </div>
+    );
+});
+
+HeroBanner.displayName = 'HeroBanner';
+
+export default HeroBanner;

@@ -1,0 +1,28 @@
+{
+  "Header": [
+    {
+      "HeaderVersion": 1,
+      "HeaderType": 2,
+      "HeaderCategory": 2,
+      "HeaderNavMenu": "nav",
+      "HeaderSticky": true,
+      "HeaderTopBar": false,
+      "HeaderBottomBar": true
+    }
+  ],
+  "HeroBanner": [
+    {
+      "HeroBannerType": 1,
+      "HeroBannerCat": false,
+      "CatShow": true
+    }
+  ],
+  "Footer": [
+    {
+      "FooterVersion": 1,
+      "FooterSocial": true,
+      "FooterTopBar": false,
+      "FooterBottomBar": true
+    }
+  ]
+}

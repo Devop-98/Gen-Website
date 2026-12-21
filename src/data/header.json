@@ -1,0 +1,38 @@
+{
+  "topBar": {
+    "location": "Girgaon, Mumbai - 400004, Maharashtra",
+    "email": "info@jubilantmetal.com",
+    "timing": "Mon–Sat 09:30 AM – 07:00 PM"
+  },
+  "navLinks": [
+    {
+      "href": "/home",
+      "label": "Home"
+    },
+    {
+      "href": "/about",
+      "label": "About Us"
+    },
+    {
+      "href": "/blog",
+      "label": "Insights"
+    },
+    {
+      "href": "/supplier",
+      "label": "Supplier"
+    },
+    {
+      "href": "/connect",
+      "label": "Connect Us"
+    }
+  ],
+  "bottomBar": {
+    "menu": [
+      {
+        "href": "/product",
+        "label": "Collection",
+        "hasMegaMenu": false
+      }
+    ]
+  }
+}

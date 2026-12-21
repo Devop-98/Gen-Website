@@ -1,0 +1,9 @@
+{
+  "title": "Ashmita Vinyls Assistant",
+  "greeting": "Hello! How can we help you with PVC strip curtains, polar freezer rolls, or custom door quotes?",
+  "quickReplies": [
+    { "label": "View Products", "href": "/product" },
+    { "label": "Request Quote", "href": "/connect" },
+    { "label": "Technical FAQ", "href": "/faq" }
+  ]
+}

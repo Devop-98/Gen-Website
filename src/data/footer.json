@@ -1,0 +1,56 @@
+{
+  "newsletter": {
+    "title": "Stay Updated",
+    "description": "Subscribe for industrial PVC strip curtain specifications, new arrivals, and bulk pricing updates.",
+    "placeholder": "Enter your email address",
+    "buttonText": "Subscribe",
+    "disclaimer": {
+      "prefix": "By subscribing, you agree to our ",
+      "termsLabel": "Terms",
+      "termsUrl": "/terms",
+      "middle": " and ",
+      "privacyLabel": "Privacy Policy",
+      "privacyUrl": "/privacy",
+      "suffix": "."
+    }
+  },
+  "columns": [
+    {
+      "title": "Company",
+      "links": [
+        { "label": "About Us", "url": "/about" },
+        { "label": "All Products", "url": "/product" },
+        { "label": "Categories", "url": "/category" },
+        { "label": "Authorized Dealers", "url": "/supplier" },
+        { "label": "Blog & Guides", "url": "/blog" },
+        { "label": "Contact Us", "url": "/connect" }
+      ]
+    },
+    {
+      "title": "PVC Strip Curtains",
+      "links": [
+        { "label": "Standard Clear PVC", "url": "/product" },
+        { "label": "Polar Freezer Grade", "url": "/product" },
+        { "label": "Ribbed Heavy Duty", "url": "/product" },
+        { "label": "Anti-Static Vinyl", "url": "/product" }
+      ]
+    },
+    {
+      "title": "Support & Legal",
+      "links": [
+        { "label": "Technical FAQ", "url": "/faq" },
+        { "label": "Request a Quote", "url": "/connect" },
+        { "label": "Terms of Service", "url": "/terms" },
+        { "label": "Privacy Policy", "url": "/privacy" }
+      ]
+    }
+  ],
+  "bottom": {
+    "copyright": "© 2026 Ashmita Vinyls. All rights reserved.",
+    "legalLinks": [
+      { "label": "FAQ", "url": "/faq" },
+      { "label": "Privacy Policy", "url": "/privacy" },
+      { "label": "Terms of Service", "url": "/terms" }
+    ]
+  }
+}
