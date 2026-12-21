@@ -5,6 +5,11 @@ import Layout from '../components/layout/Layout';
 import Loader from '../components/common/generic/Loader';
 
 import Home from '../pages/home/Home';
+// Auth
+const Login = React.lazy(() => import("../pages/auth/Login"));
+const Register = React.lazy(() => import("../pages/auth/Register"));
+const ForgotPassword = React.lazy(() => import("../pages/auth/ForgotPassword"));
+// Pages
 const About = React.lazy(() => import('../pages/about/About'));
 const Blog = React.lazy(() => import('../pages/blogs/Blog'));
 const BlogDetail = React.lazy(() => import('../pages/blogs/BlogDetail'));
@@ -53,6 +58,10 @@ function AppRoutes() {
             )}
             <React.Suspense fallback={null}>
                 <Routes>
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/register" element={<Register />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} />
+
                     <Route path="/" element={<Layout />}>
                         <Route index element={<Home />} />
                         <Route path="about" element={<About />} />

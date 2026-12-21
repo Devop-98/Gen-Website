@@ -124,3 +124,30 @@ body.privacy-protected {
         user-drag: none;
     }
 }
+
+.fields-inner-input:focus {
+    border: none !important;
+    outline: none !important;
+}
+
+.fields-v4-input:focus {
+    border-top: none !important;
+    border-right: none !important;
+    border-left: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.leaflet-popup-content {
+    margin: 13px !important;
+}
+
+.leaflet-popup-content-wrapper {
+    padding: 0.5px !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
+}
+
+.leaflet-popup-content p {
+    margin: 0px !important;
+}

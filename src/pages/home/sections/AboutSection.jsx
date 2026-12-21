@@ -1,17 +1,16 @@
-import React, { memo, useCallback } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Image from '../../../components/common/Image';
 import Button from '../../../components/common/Button';
 
-const AboutSection = memo(() => {
+const AboutSection = React.memo(() => {
     const navigate = useNavigate();
-    const handleGetStarted = useCallback(() => navigate('/connect'), [navigate]);
+    const handleGetStarted = React.useCallback(() => navigate('/connect'), [navigate]);
 
     return (
         <div className="w-full py-60">
             <div className="grid-cols-2 sm-grid-cols-1 items-center gap-12">
-                {/* Left Content Column */}
                 <div>
                     <p className="text-primary font-600 small-text uppercase mb-12">
                         Your Trusted Shipping Partner

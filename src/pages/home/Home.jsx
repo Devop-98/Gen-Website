@@ -8,13 +8,14 @@ const HeroBanner = lazy(() => import('./sections/HeroBanner'));
 const AboutSection = lazy(() => import('./sections/AboutSection'));
 const PatchSection = lazy(() => import('./sections/PatchSection'));
 
-const ecomSections = [
+const sections = [
     {
         id: 'hero',
         Component: HeroBanner,
         isEager: true,
         minHeight: '500px',
-        isContainer: false
+        isContainer: false,
+        containerStyle: { background: 'var(--forth)' }
     },
     {
         id: 'about',
@@ -46,7 +47,7 @@ const SectionFallback = memo(({ minHeight = '100px' }) => (
 const Home = () => (
     <>
         <SEO page="home" />
-        {ecomSections.map(({ id, Component, isEager, minHeight, isContainer = true, containerClass, containerStyle }) => {
+        {sections.map(({ id, Component, isEager, minHeight, isContainer = true, containerClass, containerStyle }) => {
             const SectionContent = (
                 <Suspense fallback={<SectionFallback minHeight={minHeight} />}>
                     <Component />

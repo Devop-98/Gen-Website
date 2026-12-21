@@ -6,7 +6,6 @@ import seoConfig from "../seo/seoConfig";
 import chatbotData from "../data/chatbot.json";
 import supplierData from "../data/supplier.json";
 import filterData from "../data/filter.json";
-import { slugify } from "./slugify";
 
 const productsData = [];
 const categoriesData = [];

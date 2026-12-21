@@ -1,93 +1,97 @@
-import React from "react";
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { useDispatch, useSelector } from "react-redux";
-import { categoriesData } from "../utils/apiData";
-import { slugify } from "../utils/slugify";
+import { createEntitySlice } from "./sliceHelper.js";
+import {
+  getProductCategoriesApi,
+  getProductCategoryByIdApi,
+  createProductCategoryApi,
+  updateProductCategoryApi,
+  deleteProductCategoryApi,
+  bulkDeleteProductCategoriesApi,
+  productCategoryApi,
+  useGetProductCategoriesQuery,
+  useLazyGetProductCategoriesQuery,
+  useGetProductCategoryByIdQuery,
+  useCreateProductCategoryMutation,
+  useUpdateProductCategoryMutation,
+  useDeleteProductCategoryMutation,
+  useBulkDeleteProductCategoriesMutation,
+} from "../api/endpoints/productCategoryApi.js";
 
-export const getActiveVendorMobile = () =>
-  String(import.meta.env.VITE_VENDOR || "").trim();
-
-export const filterByVendor = (list = [], vendorMobile) => {
-  if (!Array.isArray(list)) return [];
-  if (!vendorMobile) return list;
-  const hasVendorField = list.some((item) => item?.mobile || item?.vendorMobile || item?.clientKey);
-  if (!hasVendorField) return list;
-  return list.filter((item) => {
-    const key = String(item?.mobile || item?.vendorMobile || item?.clientKey || "").trim();
-    return !key || key === String(vendorMobile).trim();
-  });
+export {
+  productCategoryApi,
+  useGetProductCategoriesQuery,
+  useLazyGetProductCategoriesQuery,
+  useGetProductCategoryByIdQuery,
+  useCreateProductCategoryMutation,
+  useUpdateProductCategoryMutation,
+  useDeleteProductCategoryMutation,
+  useBulkDeleteProductCategoriesMutation,
 };
 
-export const normalizeProductCategory = (cat = {}) => {
-  const name = cat.name || cat.title || cat.categoryName || "";
+export const normalizeProductCategory = (c) => {
+  if (!c || typeof c !== "object") return c;
+  const id = c.id || (c._id?.$oid ? c._id.$oid : c._id) || "";
+  const createdby = c.createdby || c.createdBy || null;
   return {
-    ...cat,
-    id: cat.id || cat._id,
-    name,
-    title: cat.title || name,
-    categoryName: cat.categoryName || name,
-    slug: cat.slug || slugify(name),
-    megaMenuKey: cat.megaMenuKey || cat.slug || slugify(name) || String(cat.id || cat._id || ""),
+    ...c,
+    _id: c._id?.$oid ? c._id.$oid : c._id || id,
+    id: String(id),
+    categoryName: c.categoryName || c.name || c.title || "",
+    iconName: c.iconName || c.icon || "",
+    avatar: c.image || c.avatar || "",
+    count: c.count ?? c.productsCount ?? c.productCount ?? 0,
+    createdby,
+    createdBy: createdby,
+    vendorBy: c.vendorBy || c.VendorBy || null,
+    isActive: c.isActive !== undefined ? Boolean(c.isActive) : true,
+    isDeleted: Boolean(c.isDeleted),
+    createdAt: c.createdAt?.$date || c.createdAt || new Date().toISOString(),
+    updatedAt: c.updatedAt?.$date || c.updatedAt || new Date().toISOString(),
   };
 };
 
-export const fetchAllCategories = createAsyncThunk(
-  "productCategory/fetchAll",
-  async (params = {}) => {
-    const apiUrl = import.meta.env.VITE_API_URL;
-    if (!apiUrl) return categoriesData || [];
-    try {
-      const qs = new URLSearchParams(
-        Object.entries(params).filter(([, v]) => v !== undefined && v !== null)
-      ).toString();
-      const res = await fetch(`${apiUrl}/api/product-categories${qs ? `?${qs}` : ""}`);
-      if (!res.ok) return categoriesData || [];
-      const data = await res.json();
-      const list = data?.data || data?.categories || data;
-      return Array.isArray(list) ? list : categoriesData || [];
-    } catch {
-      return categoriesData || [];
-    }
-  }
-);
-
-const productCategorySlice = createSlice({
-  name: "productCategory",
-  initialState: {
-    categories: categoriesData || [],
-    allCategories: categoriesData || [],
-    loading: false,
-    error: null,
+const entity = createEntitySlice({
+  name: "productCategories",
+  itemKey: "productCategories",
+  singular: "productCategory",
+  plural: "productCategories",
+  api: {
+    getAll: getProductCategoriesApi,
+    getById: getProductCategoryByIdApi,
+    create: createProductCategoryApi,
+    update: updateProductCategoryApi,
+    delete: deleteProductCategoryApi,
+    bulkDelete: bulkDeleteProductCategoriesApi,
   },
-  reducers: {},
-  extraReducers: (builder) => {
-    builder
-      .addCase(fetchAllCategories.pending, (state) => {
-        state.loading = true;
-      })
-      .addCase(fetchAllCategories.fulfilled, (state, action) => {
-        state.loading = false;
-        const list = Array.isArray(action.payload) ? action.payload : [];
-        state.categories = list;
-        state.allCategories = list;
-      })
-      .addCase(fetchAllCategories.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.error?.message || "Failed to load categories";
-      });
-  },
+  normalizer: normalizeProductCategory,
 });
 
-export const useProductCategories = () => {
-  const dispatch = useDispatch();
-  const { categories, allCategories, loading, error } = useSelector((state) => state.productCategory);
+export const {
+  fetchProductCategories,
+  fetchProductCategoryById,
+  createProductCategory,
+  updateProductCategory,
+  deleteProductCategory,
+  bulkDeleteProductCategories,
+} = entity.thunks;
 
-  const getAllCategories = React.useCallback(
-    (params) => dispatch(fetchAllCategories(params)),
-    [dispatch]
-  );
+export const {
+  clearProductCategoryError,
+  setCurrentProductCategory,
+  setProductCategoriesDirectly,
+} = entity.actions;
 
-  return { categories, allCategories, loading, error, getAllCategories };
-};
+export const {
+  selectProductCategories,
+  selectProductCategoriesLoading,
+  selectProductCategoriesError,
+  selectProductCategoriesTotal,
+  selectProductCategoriesPage,
+  selectProductCategoriesLimit,
+  selectProductCategoriesTotalPages,
+  selectProductCategoriesPagination,
+  selectCurrentProductCategory,
+} = entity.selectors;
 
-export default productCategorySlice.reducer;
+export const productCategorySlice = entity.slice;
+export const useProductCategories = entity.useHook;
+export default entity.reducer;

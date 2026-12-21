@@ -11,9 +11,9 @@ import {
   resolveImagePath,
   formatPrice,
   getItemSlug,
-  formatDate
+  formatDate,
+  slugify
 } from '../../../utils';
-import { slugify } from '../../../utils/slugify';
 import { useCart } from '../../../feature/cartSlice';
 
 const isPrice = String(import.meta.env.VITE_PRICE).toLowerCase() === 'true';

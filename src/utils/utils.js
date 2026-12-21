@@ -1,16 +1,29 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { configData, cmsData } from "./apiData";
-import { slugify } from "./slugify";
 import { resolveImagePath } from "./imageResolver";
 import { formatDate } from "./formatDate";
 
-export { slugify, resolveImagePath, formatDate, cmsData };
+export { resolveImagePath, formatDate, cmsData };
+
+export const slugify = (text) =>
+  typeof text === "string" && text
+    ? text
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, "-")
+        .replace(/[^\w-]+/g, "")
+        .replace(/--+/g, "-")
+        .replace(/^-+|-+$/g, "")
+    : "";
 
 export const isColorCode = (val) => {
   if (!val || typeof val !== "string") return false;
   const s = val.trim();
-  return /^#([0-9a-fA-F]{3,8})$/.test(s) || /^(rgb|rgba|hsl|hsla|linear-gradient)\(/i.test(s);
+  return (
+    /^#([0-9a-fA-F]{3,8})$/.test(s) ||
+    /^(rgb|rgba|hsl|hsla|linear-gradient)\(/i.test(s)
+  );
 };
 
 export const checkMobile = () => {
@@ -110,9 +123,17 @@ export const findCategory = (categoriesList = [], target) => {
   if (!target || !Array.isArray(categoriesList)) return null;
   const q = String(
     typeof target === "object"
-      ? target.categoryId || target.category || target.id || target._id || target.slug || target.name || target.title
-      : target
-  ).trim().toLowerCase();
+      ? target.categoryId ||
+          target.category ||
+          target.id ||
+          target._id ||
+          target.slug ||
+          target.name ||
+          target.title
+      : target,
+  )
+    .trim()
+    .toLowerCase();
 
   return (
     categoriesList.find(
@@ -122,12 +143,13 @@ export const findCategory = (categoriesList = [], target) => {
         (c.categoryName && c.categoryName.toLowerCase() === q) ||
         (c.slug && c.slug.toLowerCase() === q) ||
         (c.name && c.name.toLowerCase() === q) ||
-        (c.title && c.title.toLowerCase() === q)
+        (c.title && c.title.toLowerCase() === q),
     ) || null
   );
 };
 
-export const isVisible = (val) => val !== false && val !== null && val !== undefined;
+export const isVisible = (val) =>
+  val !== false && val !== null && val !== undefined;
 
 export const openExternalLink = (url) => {
   if (!url) return;
@@ -139,35 +161,68 @@ export const openExternalLink = (url) => {
 };
 
 export const shareContent = ({ platform, url, title = "", text = "" }) => {
-  const shareUrl = url || (typeof window !== "undefined" ? window.location.href : "");
-  const shareTitle = title || (typeof document !== "undefined" ? document.title : "");
+  const shareUrl =
+    url || (typeof window !== "undefined" ? window.location.href : "");
+  const shareTitle =
+    title || (typeof document !== "undefined" ? document.title : "");
   const combinedText = text || `${shareTitle} - ${shareUrl}`;
 
   switch (platform?.toLowerCase()) {
     case "facebook":
-      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`, "_blank", "noopener,noreferrer");
+      window.open(
+        `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
       break;
     case "whatsapp":
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(combinedText)}`, "_blank", "noopener,noreferrer");
+      window.open(
+        `https://api.whatsapp.com/send?text=${encodeURIComponent(combinedText)}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
       break;
     case "twitter":
     case "x":
-      window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareTitle)}`, "_blank", "noopener,noreferrer");
+      window.open(
+        `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareTitle)}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
       break;
     case "linkedin":
-      window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`, "_blank", "noopener,noreferrer");
+      window.open(
+        `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
       break;
     case "instagram":
       if (typeof navigator !== "undefined" && navigator.share) {
         navigator.share({ title: shareTitle, url: shareUrl }).catch(() => {});
       } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-        navigator.clipboard.writeText(shareUrl).then(() => {
-          window.open("https://www.instagram.com", "_blank", "noopener,noreferrer");
-        }).catch(() => {
-          window.open("https://www.instagram.com", "_blank", "noopener,noreferrer");
-        });
+        navigator.clipboard
+          .writeText(shareUrl)
+          .then(() => {
+            window.open(
+              "https://www.instagram.com",
+              "_blank",
+              "noopener,noreferrer",
+            );
+          })
+          .catch(() => {
+            window.open(
+              "https://www.instagram.com",
+              "_blank",
+              "noopener,noreferrer",
+            );
+          });
       } else {
-        window.open("https://www.instagram.com", "_blank", "noopener,noreferrer");
+        window.open(
+          "https://www.instagram.com",
+          "_blank",
+          "noopener,noreferrer",
+        );
       }
       break;
     default:
@@ -184,7 +239,12 @@ export const formatPrice = (price, currency = "₹") => {
     return `${currency}${price.toFixed(2)}`;
   }
   const str = String(price).trim();
-  if (str.startsWith("₹") || str.startsWith("$") || str.startsWith("€") || str.startsWith("£")) {
+  if (
+    str.startsWith("₹") ||
+    str.startsWith("$") ||
+    str.startsWith("€") ||
+    str.startsWith("£")
+  ) {
     return str;
   }
   return `${currency}${str}`;
@@ -192,17 +252,26 @@ export const formatPrice = (price, currency = "₹") => {
 
 export const navigateToCategory = (navigate, cat) => {
   if (!navigate || !cat) return;
-  const query = typeof cat === "object" ? (cat.categoryParam || cat.name || cat.title || cat.slug || cat.id) : cat;
+  const query =
+    typeof cat === "object"
+      ? cat.categoryParam || cat.name || cat.title || cat.slug || cat.id
+      : cat;
   const catId = typeof cat === "object" ? cat.id : undefined;
   navigate(`/product?category=${encodeURIComponent(query)}`, {
-    state: { categoryId: catId ? String(catId) : undefined, categoryName: query },
+    state: {
+      categoryId: catId ? String(catId) : undefined,
+      categoryName: query,
+    },
   });
 };
 
 export const navigateToProduct = (navigate, item) => {
   if (!navigate || !item) return;
-  const slug = typeof item === "object" ? (getItemSlug(item) || item.id) : item;
-  navigate(`/product/${slug}`, typeof item === "object" ? { state: { product: item } } : undefined);
+  const slug = typeof item === "object" ? getItemSlug(item) || item.id : item;
+  navigate(
+    `/product/${slug}`,
+    typeof item === "object" ? { state: { product: item } } : undefined,
+  );
 };
 
 export const scrollToTop = (behavior = "smooth") => {
@@ -215,17 +284,47 @@ export const scrollToTop = (behavior = "smooth") => {
 export const getSocialLinks = () => {
   const env = import.meta.env;
   return [
-    { id: "instagram", icon: "Instagram", bg: "insta", url: env.VITE_SOCIAL_INSTAGRAM },
-    { id: "youtube", icon: "YouTube", bg: "danger", url: env.VITE_SOCIAL_YOUTUBE },
-    { id: "facebook", icon: "Facebook", bg: "info", url: env.VITE_SOCIAL_FACEBOOK },
-    { id: "whatsapp", icon: "WhatsApp", bg: "success", url: env.VITE_SOCIAL_WHATSAPP },
-    { id: "linkedin", icon: "LinkedIn", bg: "info", url: env.VITE_SOCIAL_LINKEDIN },
-    { id: "twitter", icon: "Twitter", bg: "dark", url: env.VITE_SOCIAL_TWITTER },
+    {
+      id: "instagram",
+      icon: "Instagram",
+      bg: "insta",
+      url: env.VITE_SOCIAL_INSTAGRAM,
+    },
+    {
+      id: "youtube",
+      icon: "YouTube",
+      bg: "danger",
+      url: env.VITE_SOCIAL_YOUTUBE,
+    },
+    {
+      id: "facebook",
+      icon: "Facebook",
+      bg: "info",
+      url: env.VITE_SOCIAL_FACEBOOK,
+    },
+    {
+      id: "whatsapp",
+      icon: "WhatsApp",
+      bg: "success",
+      url: env.VITE_SOCIAL_WHATSAPP,
+    },
+    {
+      id: "linkedin",
+      icon: "LinkedIn",
+      bg: "info",
+      url: env.VITE_SOCIAL_LINKEDIN,
+    },
+    {
+      id: "twitter",
+      icon: "Twitter",
+      bg: "dark",
+      url: env.VITE_SOCIAL_TWITTER,
+    },
   ].filter((item) => item.url?.trim());
 };
 
 export const SectionFallback = React.memo(({ minHeight = "100px" }) =>
-  React.createElement("div", { className: "w-full", style: { minHeight } })
+  React.createElement("div", { className: "w-full", style: { minHeight } }),
 );
 SectionFallback.displayName = "SectionFallback";
 export const Fallback = SectionFallback;
@@ -245,29 +344,64 @@ export const getCmsData = (sectionName, data = cmsData) => {
     section = data;
   } else {
     const list = Array.isArray(data) ? data : Object.values(data || {});
-    section = list.find((item) =>
-      item?.section?.toLowerCase() === sectionName?.toLowerCase() ||
-      item?._id?.toLowerCase() === sectionName?.toLowerCase()
-    ) || null;
+    section =
+      list.find(
+        (item) =>
+          item?.section?.toLowerCase() === sectionName?.toLowerCase() ||
+          item?._id?.toLowerCase() === sectionName?.toLowerCase(),
+      ) || null;
   }
   const items = section?.cms || [];
 
   const getText = (idOrLabel, fallback = "") =>
-    items.find((i) => i.cmsId === idOrLabel || i.label?.toLowerCase() === String(idOrLabel).toLowerCase())?.text ?? fallback;
+    items.find(
+      (i) =>
+        i.cmsId === idOrLabel ||
+        i.label?.toLowerCase() === String(idOrLabel).toLowerCase(),
+    )?.text ?? fallback;
 
   const getImage = (idOrLabel, fallback = null) => {
-    const item = items.find((i) => i.cmsId === idOrLabel || i.label?.toLowerCase() === String(idOrLabel).toLowerCase());
+    const item = items.find(
+      (i) =>
+        i.cmsId === idOrLabel ||
+        i.label?.toLowerCase() === String(idOrLabel).toLowerCase(),
+    );
     return item?.image ?? (typeof item?.url === "string" ? item : fallback);
   };
 
   const getArray = (idOrLabel, fallback = []) =>
-    items.find((i) => i.cmsId === idOrLabel || i.label?.toLowerCase() === String(idOrLabel).toLowerCase())?.data ?? fallback;
+    items.find(
+      (i) =>
+        i.cmsId === idOrLabel ||
+        i.label?.toLowerCase() === String(idOrLabel).toLowerCase(),
+    )?.data ?? fallback;
 
-  const getButton = (idOrLabel = "Buttons", fallbackText = "", fallbackLink = "") => {
-    const btn = items.find((i) => i.cmsId === idOrLabel || i.label?.toLowerCase().includes("button"));
+  const getButton = (
+    idOrLabel = "Buttons",
+    fallbackText = "",
+    fallbackLink = "",
+  ) => {
+    const btn = items.find(
+      (i) => i.cmsId === idOrLabel || i.label?.toLowerCase().includes("button"),
+    );
     const arr = btn?.data || [];
-    const text = arr.find((b) => b.label?.toLowerCase().includes("text") || b.cmsId?.toLowerCase().includes("001"))?.text || btn?.text || fallbackText;
-    const link = arr.find((b) => b.label?.toLowerCase().includes("link") || b.cmsId?.toLowerCase().includes("002"))?.text || btn?.link || fallbackLink || "/product";
+    const text =
+      arr.find(
+        (b) =>
+          b.label?.toLowerCase().includes("text") ||
+          b.cmsId?.toLowerCase().includes("001"),
+      )?.text ||
+      btn?.text ||
+      fallbackText;
+    const link =
+      arr.find(
+        (b) =>
+          b.label?.toLowerCase().includes("link") ||
+          b.cmsId?.toLowerCase().includes("002"),
+      )?.text ||
+      btn?.link ||
+      fallbackLink ||
+      "/product";
     return { text, link };
   };
 
@@ -279,12 +413,23 @@ export const getCmsData = (sectionName, data = cmsData) => {
     } else if (i.type === "image") {
       dataMap[i.cmsId] = i.image ?? (typeof i.url === "string" ? i : null);
     } else if (i.type === "array") {
-      const isBtn = i.label?.toLowerCase().includes("button") || i.cmsId?.toLowerCase().includes("btn") || i.cmsId?.toLowerCase().includes("005");
+      const isBtn =
+        i.label?.toLowerCase().includes("button") ||
+        i.cmsId?.toLowerCase().includes("btn") ||
+        i.cmsId?.toLowerCase().includes("005");
       dataMap[i.cmsId] = isBtn ? getButton(i.cmsId) : i.data;
     }
   });
 
-  const result = { section, items, getText, getImage, getArray, getButton, ...dataMap };
+  const result = {
+    section,
+    items,
+    getText,
+    getImage,
+    getArray,
+    getButton,
+    ...dataMap,
+  };
   if (cacheKey) {
     cmsCache.set(cacheKey, result);
   }
@@ -321,21 +466,35 @@ export const isAdminOrDevAdmin = (userOrRole) => {
   const roleStr =
     typeof userOrRole === "string"
       ? userOrRole
-      : userOrRole?.rolename || userOrRole?.role || userOrRole?.name || getCurrentRole();
-  const normalized = String(roleStr || "").trim().toLowerCase().replace(/[\s_-]+/g, "");
-  return normalized === "admin" || normalized === "devadmin" || normalized === "superadmin";
+      : userOrRole?.rolename ||
+        userOrRole?.role ||
+        userOrRole?.name ||
+        getCurrentRole();
+  const normalized = String(roleStr || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+  return (
+    normalized === "admin" ||
+    normalized === "devadmin" ||
+    normalized === "superadmin"
+  );
 };
 
 export const isFullAccess = (permsOrRole) => {
   if (!permsOrRole) return false;
   if (Array.isArray(permsOrRole)) {
     return permsOrRole.some((p) => {
-      const s = String(typeof p === "object" ? p?.page || p?.name || p?.permission || "" : p).toLowerCase();
+      const s = String(
+        typeof p === "object" ? p?.page || p?.name || p?.permission || "" : p,
+      ).toLowerCase();
       return s === "full_access" || s === "fullaccess" || s === "*";
     });
   }
   if (typeof permsOrRole === "object") {
-    return isFullAccess(permsOrRole.pages) || isFullAccess(permsOrRole.permissions);
+    return (
+      isFullAccess(permsOrRole.pages) || isFullAccess(permsOrRole.permissions)
+    );
   }
   const s = String(permsOrRole).toLowerCase();
   return s === "full_access" || s === "fullaccess" || s === "*";
@@ -346,7 +505,9 @@ export const hasPermission = (userOrRole, permission) => {
   if (isAdminOrDevAdmin(userOrRole) || isFullAccess(userOrRole)) return true;
   const perms = userOrRole?.permissions;
   if (Array.isArray(perms)) {
-    return perms.some((p) => String(p).toLowerCase() === String(permission).toLowerCase());
+    return perms.some(
+      (p) => String(p).toLowerCase() === String(permission).toLowerCase(),
+    );
   }
   return false;
 };
@@ -364,4 +525,36 @@ export const useCurrentUser = () => {
   const user = authUser || getCurrentUser();
   const role = user?.rolename || user?.role || "";
   return { user, role };
+};
+
+export const showToast = (message, type = "success") => {
+  if (typeof window === "undefined") return;
+  const detail = typeof message === "object" ? message : { message, type };
+  window.dispatchEvent(new CustomEvent("toast", { detail }));
+};
+
+export const maskContact = (value = "") => {
+  const str = String(value || "").trim();
+  if (!str) return "";
+  if (str.includes("@")) {
+    const [name, domain] = str.split("@");
+    return `${name.slice(0, 2)}${"•".repeat(Math.max(3, name.length - 2))}@${domain}`;
+  }
+  const digits = str.replace(/\D/g, "");
+  if (digits.length >= 10) {
+    const local = digits.slice(-10);
+    return `+91 ${local.slice(0, 2)}${"•".repeat(5)}${local.slice(-3)}`;
+  }
+  return str;
+};
+
+export const getCachedRoles = () => {
+  try {
+    const raw =
+      typeof window !== "undefined" && localStorage.getItem("cachedRoles");
+    if (raw) return JSON.parse(raw);
+  } catch {
+    /* ignore */
+  }
+  return [];
 };

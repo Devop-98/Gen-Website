@@ -1,4 +1,3 @@
-export * from './slugify';
 export * from './imageResolver';
 export * from './formatDate';
 export * from './emailsend';

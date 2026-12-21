@@ -77,7 +77,8 @@ const Button = React.memo(
       return isHexColor ? "" : `text-${color}`;
     }, [isOutline, color, border, isHexColor, isHexBorder, isHexBg, bg]);
 
-    const versionClass = VERSION_CLASSES[version] || "w-full py-7 small-text";
+    const versionClass = version in VERSION_CLASSES ? VERSION_CLASSES[version] : "w-full py-7 small-text";
+    const radiusClass = (/\brounded-/.test(className) || style?.borderRadius !== undefined) ? "" : "rounded-5";
 
     // Computed inline styles guaranteed to apply correctly across all browsers
     const computedStyle = React.useMemo(() => {
@@ -161,7 +162,7 @@ const Button = React.memo(
         type={type}
         onClick={handleClick}
         disabled={disabled}
-        className={`${versionClass} rounded-5 ${borderClass} ${bgClass} ${textClass} ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+        className={`${versionClass} ${radiusClass} ${borderClass} ${bgClass} ${textClass} ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
           } ${className}`}
         style={computedStyle}
         {...props}

@@ -1,63 +1,97 @@
-import React from "react";
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { useDispatch, useSelector } from "react-redux";
+import { createEntitySlice } from "./sliceHelper.js";
+import {
+  getRolesApi,
+  getRoleByIdApi,
+  createRoleApi,
+  updateRoleApi,
+  deleteRoleApi,
+  bulkDeleteRolesApi,
+  roleApi,
+  useGetRolesQuery,
+  useLazyGetRolesQuery,
+  useGetRoleByIdQuery,
+  useCreateRoleMutation,
+  useUpdateRoleMutation,
+  useDeleteRoleMutation,
+  useBulkDeleteRolesMutation,
+} from "../api/endpoints/roleApi.js";
 
-const DEFAULT_ROLES = [
-  { id: "admin", rolename: "admin", pages: ["Full_Access"], permissions: ["view", "create", "edit", "delete"] },
-  { id: "user", rolename: "user", pages: ["Profile"], permissions: ["view"] },
-];
-
-export const fetchRoles = createAsyncThunk(
-  "role/fetchRoles",
-  async (params = {}) => {
-    const apiUrl = import.meta.env.VITE_API_URL;
-    if (!apiUrl) return DEFAULT_ROLES;
-    try {
-      const qs = new URLSearchParams(
-        Object.entries(params).filter(([, v]) => v !== undefined && v !== null)
-      ).toString();
-      const res = await fetch(`${apiUrl}/api/roles${qs ? `?${qs}` : ""}`);
-      if (!res.ok) return DEFAULT_ROLES;
-      const data = await res.json();
-      const list = data?.data || data?.roles || data;
-      return Array.isArray(list) ? list : DEFAULT_ROLES;
-    } catch {
-      return DEFAULT_ROLES;
-    }
-  }
-);
-
-const roleSlice = createSlice({
-  name: "role",
-  initialState: {
-    roles: DEFAULT_ROLES,
-    loading: false,
-    error: null,
-  },
-  reducers: {},
-  extraReducers: (builder) => {
-    builder
-      .addCase(fetchRoles.pending, (state) => {
-        state.loading = true;
-      })
-      .addCase(fetchRoles.fulfilled, (state, action) => {
-        state.loading = false;
-        state.roles = Array.isArray(action.payload) ? action.payload : DEFAULT_ROLES;
-      })
-      .addCase(fetchRoles.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.error?.message || "Failed to load roles";
-      });
-  },
-});
-
-export const useRoles = () => {
-  const dispatch = useDispatch();
-  const { roles, loading, error } = useSelector((state) => state.role);
-
-  const getRoles = React.useCallback((params) => dispatch(fetchRoles(params)), [dispatch]);
-
-  return { roles, loading, error, getRoles, fetchRoles: getRoles };
+export {
+  roleApi,
+  useGetRolesQuery,
+  useLazyGetRolesQuery,
+  useGetRoleByIdQuery,
+  useCreateRoleMutation,
+  useUpdateRoleMutation,
+  useDeleteRoleMutation,
+  useBulkDeleteRolesMutation,
 };
 
-export default roleSlice.reducer;
+export const normalizeRole = (r) => {
+  if (!r || typeof r !== "object") return r;
+  const rolename = r.rolename || r.name || r.role || "";
+  const id = r.id || (r._id?.$oid ? r._id.$oid : r._id) || "";
+  return {
+    ...r,
+    _id: r._id || id,
+    id,
+    rolename,
+    name: rolename,
+    role: rolename.toLowerCase(),
+    permissions: Array.isArray(r.permissions) ? r.permissions : [],
+    pages: Array.isArray(r.pages) ? r.pages : [],
+    count: r.count ?? 0,
+    usersassigned: r.count ?? r.usersassigned ?? r.usersCount ?? 0,
+    isActive: r.isActive !== undefined ? Boolean(r.isActive) : true,
+    isDeleted: Boolean(r.isDeleted),
+    createdAt: r.createdAt?.$date || r.createdAt || new Date().toISOString(),
+    updatedAt: r.updatedAt?.$date || r.updatedAt || new Date().toISOString(),
+  };
+};
+
+const entity = createEntitySlice({
+  name: "roles",
+  itemKey: "roles",
+  singular: "role",
+  plural: "roles",
+  api: {
+    getAll: getRolesApi,
+    getById: getRoleByIdApi,
+    create: createRoleApi,
+    update: updateRoleApi,
+    delete: deleteRoleApi,
+    bulkDelete: bulkDeleteRolesApi,
+  },
+  normalizer: normalizeRole,
+});
+
+export const {
+  fetchRoles,
+  fetchRoleById,
+  createRole,
+  updateRole,
+  deleteRole,
+  bulkDeleteRoles,
+} = entity.thunks;
+
+export const {
+  clearRoleError,
+  setCurrentRole,
+  setRolesDirectly,
+} = entity.actions;
+
+export const {
+  selectRoles,
+  selectRolesLoading,
+  selectRolesError,
+  selectRolesTotal,
+  selectRolesPage,
+  selectRolesLimit,
+  selectRolesTotalPages,
+  selectRolesPagination,
+  selectCurrentRole,
+} = entity.selectors;
+
+export const roleSlice = entity.slice;
+export const useRoles = entity.useHook;
+export default entity.reducer;
