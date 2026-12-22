@@ -9,11 +9,13 @@ export const AccordionItem = React.memo(
     isOpen = false,
     onToggle,
     version = "v1",
+    compact = false,
     itemClassName = "",
     children,
   }) => {
     const isV2 = String(getFirstValue([version, item?.version])).toLowerCase().includes("2");
-    const title = getFirstValue(item, ["title", "question"]);
+    const isCompact = Boolean(compact || item?.compact);
+    const title = item?.title ?? getFirstValue(item, ["title", "question"]);
     const body = children ?? item?.children ?? item?.content ?? item?.answer ?? "";
     const numStr = String(idx + 1).padStart(2, "0");
 
@@ -22,7 +24,7 @@ export const AccordionItem = React.memo(
     }, [onToggle, id]);
 
     return (
-      <div className={`bordb py-18 ${itemClassName}`}>
+      <div className={`${isCompact ? "py-8" : "bordb py-18"} ${itemClassName}`}>
         <div className="cursor-pointer" onClick={handleClick}>
           <div className="flex items-center w-full">
             {!isV2 && (
@@ -32,16 +34,21 @@ export const AccordionItem = React.memo(
                 </p>
               </div>
             )}
-            <div className={`flex justify-between items-center ${isV2 ? "w-full" : "w-95"}`}>
-              <h3 className="text-dark mid-text font-500">{title}</h3>
+            <div className={`flex justify-between items-center gap-8 ${isV2 ? "w-full" : "w-95"}`}>
+              {typeof title === "string" ? (
+                <h3 className="text-dark mid-text font-500">{title}</h3>
+              ) : (
+                <div className="w-full">{title}</div>
+              )}
               <p
                 style={{
-                  fontSize: isOpen ? "28px" : "22px",
+                  fontSize: isOpen ? (isCompact ? "18px" : "28px") : (isCompact ? "16px" : "22px"),
                   fontWeight: "400",
                   lineHeight: "1",
                   color: isOpen ? "var(--warningtext)" : "var(--dark)",
                   userSelect: "none",
                   transition: "color 0.2s ease",
+                  flexShrink: 0,
                 }}
               >
                 {isOpen ? "−" : "+"}
@@ -57,7 +64,7 @@ export const AccordionItem = React.memo(
               transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
             }}
           >
-            <div className="p-15">
+            <div className={isCompact ? "pt-8 mt-8 bordt" : "p-15"}>
               {typeof body === "string" ? (
                 <p className="font-400 small-text text-gray">{body}</p>
               ) : (
@@ -78,6 +85,7 @@ const Accordion = React.memo(
     items = [],
     allowMultiple = false,
     version = "v1",
+    compact = false,
     className = "",
     itemClassName = "",
     defaultOpenIndex,
@@ -171,6 +179,7 @@ const Accordion = React.memo(
               id,
               idx,
               version: child.props.version || version,
+              compact: child.props.compact ?? compact,
               isOpen: child.props.isOpen !== undefined ? child.props.isOpen : isItemOpen(id),
               onToggle: child.props.onToggle || toggleItem,
             });
@@ -190,6 +199,7 @@ const Accordion = React.memo(
               idx={idx}
               item={item}
               version={item.version || version}
+              compact={item.compact ?? compact}
               isOpen={isItemOpen(id)}
               onToggle={toggleItem}
               itemClassName={itemClassName}

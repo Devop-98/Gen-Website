@@ -2,9 +2,7 @@ import React from "react";
 
 import Fields from "./Fields";
 import Button from "../common/Button";
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MOBILE_REGEX = /^[6-9]\d{9}$/;
+import { isEquivalent, toFormData, validateFieldValue } from "./fieldsStyles";
 
 const TYPE_DEFAULTS = {
   "range-datepicker": { fromDate: "", toDate: "" },
@@ -17,45 +15,6 @@ const TYPE_DEFAULTS = {
   dragfile: [],
   "bulk-inputs": [{ name: "", value: "" }],
   "bulk-input": [{ name: "", value: "" }],
-};
-
-const getDefaultValue = (field) => {
-  if (field.value !== undefined) return field.value;
-  if (field.defaultValue !== undefined) return field.defaultValue;
-  return TYPE_DEFAULTS[field.type] ?? "";
-};
-
-const validateField = (field, val) => {
-  const { required, minLength, email, mobile } = field.validation || {};
-  if (
-    required &&
-    (val === null ||
-      val === undefined ||
-      val === "" ||
-      (typeof val === "string" && !val.trim()) ||
-      (Array.isArray(val) && !val.length) ||
-      (field.type === "range-datepicker" && typeof val === "object" && (!val?.fromDate || !val?.toDate)))
-  ) {
-    return "This field is required";
-  }
-  if (minLength && typeof val === "string" && val.length < minLength) {
-    return `Minimum ${minLength} characters`;
-  }
-  if (
-    (field.type === "email" || field.name === "email" || email) &&
-    val &&
-    !EMAIL_REGEX.test(val)
-  ) {
-    return "Invalid Email Address";
-  }
-  if (
-    (field.type === "tel" || field.name === "mobile" || mobile) &&
-    val &&
-    !MOBILE_REGEX.test(val)
-  ) {
-    return "Enter a valid 10-digit mobile number";
-  }
-  return "";
 };
 
 const FormBuilder = React.memo(
@@ -86,129 +45,94 @@ const FormBuilder = React.memo(
 
     const initialValues = React.useMemo(
       () =>
-        fields.reduce((acc, field) => {
-          acc[field.name] = getDefaultValue(field);
+        fields.reduce((acc, f) => {
+          acc[f.name] = f.value ?? f.defaultValue ?? TYPE_DEFAULTS[f.type] ?? "";
           return acc;
         }, {}),
-      [fields]
+      [fields],
+    );
+
+    const fieldMap = React.useMemo(
+      () => Object.fromEntries(fields.map((f) => [f.name, f])),
+      [fields],
     );
 
     const [form, setForm] = React.useState(initialValues);
     const [errors, setErrors] = React.useState({});
+    const formRef = React.useRef(form);
 
     React.useEffect(() => {
+      formRef.current = form;
+    }, [form]);
+
+    React.useEffect(() => {
+      const overrides = {};
+      fields.forEach((f) => {
+        if (f.value !== undefined) overrides[f.name] = f.value;
+      });
+      if (values && typeof values === "object") {
+        Object.entries(values).forEach(([k, v]) => {
+          if (v !== undefined && overrides[k] === undefined) overrides[k] = v;
+        });
+      }
+
       setForm((prev) => {
         let changed = false;
         const next = { ...prev };
-        const isEquivalent = (a, b) => {
-          if (a === b) return true;
-          if (a === null || b === null || a === undefined || b === undefined) return a === b;
-          if (Array.isArray(a) && Array.isArray(b)) {
-            if (a.length !== b.length) return false;
-            for (let i = 0; i < a.length; i++) {
-              if (!isEquivalent(a[i], b[i])) return false;
-            }
-            return true;
-          }
-          if (typeof a === "object" && typeof b === "object") {
-            const keysA = Object.keys(a);
-            const keysB = Object.keys(b);
-            if (keysA.length !== keysB.length) return false;
-            for (const k of keysA) {
-              if (!isEquivalent(a[k], b[k])) return false;
-            }
-            return true;
-          }
-          return false;
-        };
-
         fields.forEach((f) => {
-          if (f.value !== undefined && !isEquivalent(f.value, prev[f.name])) {
-            next[f.name] = f.value;
+          if (next[f.name] === undefined) {
+            next[f.name] = f.value ?? f.defaultValue ?? TYPE_DEFAULTS[f.type] ?? "";
             changed = true;
           }
         });
-        if (values && typeof values === "object") {
-          Object.entries(values).forEach(([k, v]) => {
-            if (v !== undefined && !isEquivalent(v, prev[k])) {
-              next[k] = v;
-              changed = true;
-            }
-          });
-        }
+        Object.entries(overrides).forEach(([k, v]) => {
+          if (!isEquivalent(v, prev[k])) {
+            next[k] = v;
+            changed = true;
+          }
+        });
         return changed ? next : prev;
       });
     }, [fields, values]);
 
     const handleChange = React.useCallback(
       (name, value) => {
-        setForm((prev) => {
-          const updated = { ...prev, [name]: value };
-          onChange?.(name, value, updated);
+        const updated = { ...formRef.current, [name]: value };
+        formRef.current = updated;
+        setForm(updated);
+        onChange?.(name, value, updated);
 
-          const field = fields.find((f) => f.name === name);
-          if (field) {
-            field.onChange?.(value, updated);
-          }
-          return updated;
-        });
-
-        const field = fields.find((f) => f.name === name);
+        const field = fieldMap[name];
         if (field) {
-          setErrors((prevErr) => ({
-            ...prevErr,
-            [name]: validateField(field, value),
-          }));
+          field.onChange?.(value, updated);
+          setErrors((prev) => ({ ...prev, [name]: validateFieldValue(field, value, true) }));
         }
       },
-      [fields, onChange]
+      [fieldMap, onChange],
     );
 
     const handleSubmit = React.useCallback(
       (e) => {
         e?.preventDefault?.();
-        const newErrors = {};
-        let isValid = true;
-        const currentData = { ...form };
-
+        const currentData = { ...formRef.current, ...(values && typeof values === "object" ? values : {}) };
         fields.forEach((f) => {
-          if (f.value !== undefined) {
-            currentData[f.name] = f.value;
-          }
+          if (f.value !== undefined) currentData[f.name] = f.value;
+          else if (currentData[f.name] === undefined) currentData[f.name] = f.defaultValue ?? TYPE_DEFAULTS[f.type] ?? "";
         });
 
-        fields.forEach((field) => {
-          const err = validateField(field, currentData[field.name]);
-          if (err) {
-            newErrors[field.name] = err;
-            isValid = false;
-          }
+        const newErrors = {};
+        fields.forEach((f) => {
+          const err = validateFieldValue(f, currentData[f.name], true);
+          if (err) newErrors[f.name] = err;
         });
 
-        if (!isValid) {
+        if (Object.keys(newErrors).length) {
           setErrors(newErrors);
           return;
         }
-
-        if (submitType === "json") {
-          onSubmit?.(currentData);
-          return;
-        }
-
-        const formData = new FormData();
-        Object.entries(currentData).forEach(([key, val]) => {
-          if (val === null || val === undefined) return;
-          if (val instanceof FileList || Array.isArray(val)) {
-            Array.from(val).forEach((item) => formData.append(key, item));
-          } else if (typeof val === "object" && !(val instanceof File)) {
-            formData.append(key, JSON.stringify(val));
-          } else {
-            formData.append(key, val);
-          }
-        });
-        onSubmit?.(formData);
+        onSubmit?.(submitType === "json" ? currentData : toFormData(currentData));
       },
-      [form, fields, submitType, onSubmit]
+      [fields, values, submitType, onSubmit],
     );
 
     return (
@@ -219,7 +143,7 @@ const FormBuilder = React.memo(
               key={field.name}
               version={field.version || activeVersion}
               {...field}
-              value={field.value !== undefined ? field.value : form[field.name]}
+              value={field.value !== undefined ? field.value : values?.[field.name] !== undefined ? values[field.name] : form[field.name]}
               error={errors[field.name]}
               onChange={(value) => handleChange(field.name, value)}
               className={field.className || fieldClassName}
@@ -261,7 +185,7 @@ const FormBuilder = React.memo(
         )}
       </form>
     );
-  }
+  },
 );
 
 FormBuilder.displayName = "FormBuilder";

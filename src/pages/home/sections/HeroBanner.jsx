@@ -1,21 +1,12 @@
-import React, { memo, useState, useCallback } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Swiper, SwiperSlide } from 'swiper/react';
-import { Autoplay } from 'swiper/modules';
-import 'swiper/css';
 
 import Image from '../../../components/common/Image';
 import Button from '../../../components/common/Button';
-import { configData } from '../../../utils/apiData';
 
-const CATEGORIES = [
-    { id: 'steel-coils', name: 'Steel Coils', image: 'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&w=600&q=80', path: '/product?category=Steel%20Coils' },
-    { id: 'alloy-sheets', name: 'Alloy Sheets', image: 'https://images.unsplash.com/photo-1535813547-99c456a41d4a?auto=format&fit=crop&w=600&q=80', path: '/product?category=Alloy%20Sheets' },
-    { id: 'pvc-curtains', name: 'PVC Curtains', image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=600&q=80', path: '/product?category=PVC%20Curtains' },
-    { id: 'industrial-pipes', name: 'Metal Pipes', image: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80', path: '/product?category=Metal%20Pipes' },
-    { id: 'fasteners', name: 'Brackets', image: 'https://images.unsplash.com/photo-1530124566582-a618bc2615dc?auto=format&fit=crop&w=600&q=80', path: '/product?category=Brackets' },
-    { id: 'freight', name: 'Logistics', image: 'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=600&q=80', path: '/product?category=Logistics' },
-];
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { Autoplay } from 'swiper/modules';
+import 'swiper/css';
 
 const SLIDES = [
     {
@@ -38,29 +29,53 @@ const SLIDES = [
     },
 ];
 
-const HeroSlider = memo(({ onNavigate }) => {
-    const [swiper, setSwiper] = useState(null);
-    const [activeIndex, setActiveIndex] = useState(0);
+const HeroSlider = React.memo(({ onNavigate }) => {
+    const swiperRef = React.useRef(null);
+    const [activeIndex, setActiveIndex] = React.useState(0);
 
-    const handleSlideChange = useCallback((s) => setActiveIndex(s.realIndex), []);
+    const handleSwiper = React.useCallback((instance) => {
+        swiperRef.current = instance;
+    }, []);
+
+    const handleSlideChange = React.useCallback((s) => {
+        setActiveIndex(s.realIndex ?? s.activeIndex ?? 0);
+    }, []);
+
+    const goPrev = React.useCallback(() => {
+        const s = swiperRef.current;
+        if (s && !s.destroyed) s.slidePrev();
+    }, []);
+
+    const goNext = React.useCallback(() => {
+        const s = swiperRef.current;
+        if (s && !s.destroyed) s.slideNext();
+    }, []);
+
+    const goToSlide = React.useCallback((idx) => {
+        const s = swiperRef.current;
+        if (!s || s.destroyed) return;
+        if (s.params.loop) s.slideToLoop(idx);
+        else s.slideTo(idx);
+    }, []);
 
     return (
         <div className="w-full relative overflow-hidden">
             <Swiper
-                onSwiper={setSwiper}
+                onSwiper={handleSwiper}
                 onSlideChange={handleSlideChange}
+                onRealIndexChange={handleSlideChange}
                 modules={[Autoplay]}
                 slidesPerView={1}
-                loop
+                loop={SLIDES.length > 1}
                 autoplay={{ delay: 4500, disableOnInteraction: false, pauseOnMouseEnter: true }}
                 speed={600}
                 className="w-full overflow-hidden"
             >
                 {SLIDES.map((slide) => (
                     <SwiperSlide key={slide.id}>
-                        <div className="w-full relative overflow-hidden cursor-pointer h-600" onClick={() => onNavigate(slide.path)}>
+                        <div className="w-full relative overflow-hidden cursor-pointer h-600 sm-h-400" onClick={() => onNavigate(slide.path)}>
                             <Image src={slide.image} alt={slide.alt} className="w-full h-full object-cover flex filter-b4" loading="eager" />
-                            <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center">
+                            <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center px-20">
                                 <div className="pt-30 sm-pt-20">
                                     <p className="text-white font-500 headpara-text uppercase text-center">{slide.tag}</p>
                                     <h2 className="text-white font-600 large-text uppercase mt-2 text-center">{slide.title}</h2>
@@ -91,7 +106,7 @@ const HeroSlider = memo(({ onNavigate }) => {
                     iconStrokeWidth="2.5"
                     className="p-6"
                     style={{ opacity: 0.9 }}
-                    onClick={() => swiper?.slidePrev()}
+                    onClick={goPrev}
                 />
                 <div className="flex items-center gap-8">
                     {SLIDES.map((slide, idx) => {
@@ -109,7 +124,7 @@ const HeroSlider = memo(({ onNavigate }) => {
                                     padding: 0,
                                     transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                                 }}
-                                onClick={() => swiper?.slideToLoop(idx)}
+                                onClick={() => goToSlide(idx)}
                             />
                         );
                     })}
@@ -125,7 +140,7 @@ const HeroSlider = memo(({ onNavigate }) => {
                     iconStrokeWidth="2.5"
                     className="p-6"
                     style={{ opacity: 0.9 }}
-                    onClick={() => swiper?.slideNext()}
+                    onClick={goNext}
                 />
             </div>
         </div>
@@ -133,44 +148,13 @@ const HeroSlider = memo(({ onNavigate }) => {
 });
 HeroSlider.displayName = 'HeroSlider';
 
-const CategorySection = memo(({ onNavigate, className = '' }) => (
-    <div className={`grid-cols-6 md-grid-cols-4 sm-grid-cols-2 gap-12 w-full ${className}`}>
-        {CATEGORIES.map((cat) => (
-            <div key={cat.id} onClick={() => onNavigate(cat.path)} className="bg-white rounded-5 p-10 cursor-pointer">
-                <Image src={cat.image} alt={cat.name} className="object-cover flex w-full h-150 bg-forth bordb" loading="lazy" />
-                <div className="flex items-center justify-between w-full mt-6">
-                    <p className="font-500 para-text text-dark">{cat.name}</p>
-                    <Button
-                        aria-label={cat.name}
-                        icon="ChevronRight"
-                        version="icon"
-                        variant="outline"
-                        border="tertiary"
-                        bg="transparent"
-                        color="gray"
-                        className="rounded-30"
-                        onClick={(e) => { e?.stopPropagation?.(); onNavigate(cat.path); }}
-                    />
-                </div>
-            </div>
-        ))}
-    </div>
-));
-CategorySection.displayName = 'CategorySection';
-
-const HeroBanner = memo(() => {
+const HeroBanner = React.memo(() => {
     const navigate = useNavigate();
-    const handleNavigate = useCallback((path) => navigate(path), [navigate]);
-
-    const heroConfig = configData?.HeroBanner?.[0] || configData?.HeroBanner || {};
-    const heroBannerCat = Boolean(heroConfig.HeroBannerCat);
-    const catShow = heroConfig.CatShow !== false;
+    const handleNavigate = React.useCallback((path) => navigate(path), [navigate]);
 
     return (
         <div className="w-full">
-            {catShow && heroBannerCat && <CategorySection onNavigate={handleNavigate} className="mb-15" />}
             <HeroSlider onNavigate={handleNavigate} />
-            {catShow && !heroBannerCat && <CategorySection onNavigate={handleNavigate} className="mt-15" />}
         </div>
     );
 });

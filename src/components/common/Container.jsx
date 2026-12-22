@@ -1,4 +1,5 @@
-import React from 'react';
+
+import React from "react";
 
 const VERSION_CLASSES = {
   v0: "w-full",
@@ -9,36 +10,40 @@ const VERSION_CLASSES = {
 };
 
 const Container = React.memo(
-  React.forwardRef(
-    (
-      {
-        children,
-        version = "v2",
-        className = "",
-        style = {},
-        as: Component = "section",
-        ...props
-      },
-      ref
-    ) => {
-      const containerClass = VERSION_CLASSES[version] || "w-full";
-      const hasBgInStyle = Boolean(style?.background || style?.backgroundImage);
-      const hasHeightInStyle = Boolean(style?.height);
+  React.forwardRef(function Container(
+    {
+      children,
+      version = "v2",
+      className = "",
+      style,
+      as: AsComponent = "section",
+      Component: ComponentProp,
+      ...props
+    },
+    ref
+  ) {
+    const Wrapper = ComponentProp || AsComponent;
+    const containerClass = VERSION_CLASSES[version] || VERSION_CLASSES.v0;
 
-      const innerStyle = (hasBgInStyle || hasHeightInStyle)
+    const hasBackground = style?.background || style?.backgroundImage;
+    const hasHeight = style?.height;
+
+    const innerStyle =
+      hasBackground || hasHeight
         ? {
-            ...(hasBgInStyle ? { background: "transparent" } : {}),
-            ...(hasHeightInStyle ? { height: "100%" } : {}),
-          }
+          ...(hasBackground && { background: "transparent" }),
+          ...(hasHeight && { height: "100%" }),
+        }
         : undefined;
 
-      return (
-        <Component ref={ref} style={style} {...props}>
-          <div className={`${containerClass} ${className}`} style={innerStyle}>{children}</div>
-        </Component>
-      );
-    }
-  )
+    return (
+      <Wrapper ref={ref} style={style} {...props}>
+        <div className={`${containerClass} ${className}`.trim()} style={innerStyle}>
+          {children}
+        </div>
+      </Wrapper>
+    );
+  })
 );
 
 Container.displayName = "Container";

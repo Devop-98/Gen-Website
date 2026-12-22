@@ -1,144 +1,123 @@
-import React from 'react';
+
+import React from "react";
+
 import Icon from "./Icon";
 import { getFirstValue } from "../../utils";
 
-const TabItem = React.memo(
-  ({ name, count, icon, active, isV2, isV3, value, onSelect }) => {
-    const handleClick = React.useCallback(() => {
-      onSelect?.(value);
-    }, [onSelect, value]);
+const VARIANTS = {
+    v1: {
+        container: "bordb gap-10 w-full",
+        item: "px-16 py-10 gap-6",
+        active: "text-primary font-600 bg-light-primary",
+        count: "text-primary font-600",
+    },
+    v2: {
+        container: "gap-6 p-4 rounded-30 bg-tertiary w-max",
+        item: "px-18 py-9 rounded-20 gap-7 font-500",
+        active: "bg-primary text-white",
+        count: "text-white",
+    },
+    v3: {
+        container: "gap-10 w-full",
+        item: "px-16 py-10 rounded-5 gap-8 font-500",
+        active: "bg-primary text-white",
+        count: "text-white",
+    },
+};
 
-    const renderIcon = () => {
-      if (!icon) return null;
-      return typeof icon === "string" ? (
-        <Icon name={icon} width="14" height="14" className="flex-shrink-0" />
-      ) : (
-        <span className="flex items-center justify-center flex-shrink-0">{icon}</span>
-      );
-    };
-
-    let itemCls;
-    let itemStyle = {};
-
-    if (isV2) {
-      itemCls = `px-18 py-6 rounded-20 cursor-pointer flex items-center gap-8 small-text ${active
-        ? "bg-primary text-white font-500"
-        : "text-gray font-500"
-        }`;
-    } else if (isV3) {
-      itemCls = `px-16 py-6 rounded-5 cursor-pointer flex items-center gap-8 small-text ${active
-        ? "bg-primary text-white font-500"
-        : "text-gray font-500"
-        }`;
-    } else {
-      itemCls = `px-16 py-8 cursor-pointer flex items-center gap-6 small-text ${active
-        ? "text-primary font-600 bg-light-primary"
-        : "text-gray font-500"
-        }`;
-      itemStyle = {
-        borderBottom: active ? "3px solid var(--primary)" : "",
-        marginBottom: "-1px",
-      };
-    }
+const TabItem = React.memo(({ name, count, icon, active, variant, isV1, value, onSelect }) => {
+    const handleClick = React.useCallback(() => onSelect?.(value), [onSelect, value]);
 
     return (
-      <div
-        className={itemCls}
-        onClick={handleClick}
-        style={itemStyle}
-      >
-        {renderIcon()}
-        <p>{name}</p>
-
-        {count != null && (
-          <p
-            className={`rounded-20 mini-text px-8 py-2 font-500 ${active
-              ? isV2 || isV3
-                ? "bg-white text-primary"
-                : "bg-primary text-white"
-              : "bg-tertiary text-gray"
-              }`}
-            style={
-              active && (isV2 || isV3)
-                ? { backgroundColor: "rgba(255, 255, 255, 0.25)", color: "#ffffff" }
-                : undefined
-            }
-          >
-            {count}
-          </p>
-        )}
-      </div>
+        <div
+            onClick={handleClick}
+            className={`cursor-pointer flex items-center ${variant.item} ${active ? variant.active : "text-gray font-500"}`}
+            style={isV1 ? { borderBottom: active ? "3px solid var(--primary)" : "", marginBottom: "-1px" } : undefined}
+        >
+            {icon && (typeof icon === "string" ? <Icon name={icon} width="14" height="14" /> : <span className="center-div">{icon}</span>)}
+            <p className="small-text">{name}</p>
+            {count != null && <p className={`mini-text font-500 ${active ? variant.count : "text-gray"}`}>{count}</p>}
+        </div>
     );
-  }
-);
-
+});
 TabItem.displayName = "TabItem";
 
-const Tab = React.memo(
-  ({
+const Tab = React.memo(({
     tabs = [],
     activeTab,
     onChange,
     version = "v1",
     className = "",
+    contentClassName = "mt-12",
     style = {},
-  }) => {
-    const isV2 = String(version).includes("2");
-    const isV3 = String(version).includes("3");
+    contentStyle = {},
+}) => {
+    const key = String(version).includes("2") ? "v2" : String(version).includes("3") ? "v3" : "v1";
+    const variant = VARIANTS[key];
 
     const normalizedTabs = React.useMemo(
-      () =>
-        tabs.map((tab) => {
-          const isObj = typeof tab === "object" && tab !== null;
-          return {
-            name: isObj ? getFirstValue(tab, ["name", "label"]) : tab,
-            count: isObj ? tab.count : null,
-            icon: isObj ? tab.icon : null,
-            value: isObj ? getFirstValue(tab, ["value", "name", "label"]) : tab,
-          };
-        }),
-      [tabs]
+        () =>
+            tabs.map((tab) => {
+                const isObj = tab && typeof tab === "object";
+                return {
+                    name: isObj ? getFirstValue(tab, ["title", "label", "name"]) : tab,
+                    count: isObj ? tab.count : null,
+                    icon: isObj ? tab.icon : null,
+                    value: isObj ? getFirstValue(tab, ["value", "name", "label"]) : tab,
+                    content: isObj ? tab.content : null,
+                };
+            }),
+        [tabs]
     );
+
+    const [internalTab, setInternalTab] = React.useState(() => normalizedTabs[0]?.value);
+    const currentTab = activeTab ?? internalTab;
 
     const handleSelect = React.useCallback(
-      (val) => {
-        onChange?.(val);
-      },
-      [onChange]
+        (val) => {
+            if (activeTab === undefined) setInternalTab(val);
+            onChange?.(val);
+        },
+        [activeTab, onChange]
     );
 
-    const containerCls = isV2
-      ? "gap-6 p-4 rounded-30 bg-forth w-max max-w-full"
-      : isV3
-        ? "gap-8 w-full max-w-full"
-        : "bordb gap-8 w-full";
+    const activeContent = React.useMemo(() => {
+        const found = normalizedTabs.find((t) => t.value === currentTab);
+        return typeof found?.content === "function" ? found.content() : found?.content;
+    }, [normalizedTabs, currentTab]);
+
+    const tabBar = (
+        <div
+            className={`flex items-center ${variant.container} ${className}`}
+            style={{ overflowX: "auto", whiteSpace: "nowrap", scrollbarWidth: "none", msOverflowStyle: "none", ...style }}
+        >
+            {normalizedTabs.map((tab) => (
+                <TabItem
+                    key={tab.value}
+                    name={tab.name}
+                    count={tab.count}
+                    icon={tab.icon}
+                    value={tab.value}
+                    variant={variant}
+                    isV1={key === "v1"}
+                    active={currentTab === tab.value}
+                    onSelect={handleSelect}
+                />
+            ))}
+        </div>
+    );
+
+    if (activeContent == null) return tabBar;
 
     return (
-      <div
-        className={`flex items-center ${containerCls} ${className}`}
-        style={{
-          overflowX: "auto",
-          whiteSpace: "nowrap",
-          scrollbarWidth: "none",
-          msOverflowStyle: "none",
-          ...style,
-        }}
-      >
-        {normalizedTabs.map((tab) => (
-          <TabItem
-            key={tab.value}
-            {...tab}
-            isV2={isV2}
-            isV3={isV3}
-            active={activeTab === tab.value}
-            onSelect={handleSelect}
-          />
-        ))}
-      </div>
+        <div className="w-full">
+            {tabBar}
+            <div className={contentClassName} style={contentStyle}>
+                {activeContent}
+            </div>
+        </div>
     );
-  }
-);
-
+});
 Tab.displayName = "Tab";
 
 export default Tab;
