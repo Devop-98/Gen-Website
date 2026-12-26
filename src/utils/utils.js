@@ -671,8 +671,10 @@ export const SOCIAL_HANDLES_CONFIG = [
     getHref: (v) => {
       const s = String(v || "").trim();
       if (/^https?:\/\//i.test(s)) return s;
-      const digits = s.replace(/\D/g, "");
-      return digits.length >= 10 ? `https://wa.me/${digits}` : toExternalHref("https://", s);
+      const digitsOnly = s.replace(/\D/g, "");
+      return /^[+\d\s()-]{7,}$/.test(s) && digitsOnly.length >= 7
+        ? `https://wa.me/${digitsOnly}`
+        : toExternalHref("https://", s);
     },
   },
   { key: "facebook", label: "Facebook", icon: "FacebookCircle", bgClass: "bg-info", getHref: (v) => toExternalHref("https://facebook.com/", v) },
@@ -697,9 +699,16 @@ export const parseSocialArray = (social = []) => {
         if (key in out) out[key] = item.slice(idx + 1).trim();
       }
     } else if (item && typeof item === "object") {
-      const key = String(item.name || item.platform || item.type || item.key || "").trim().toLowerCase();
-      const val = item.url ?? item.value ?? item.handle ?? "";
-      if (key in out && val) out[key] = String(val);
+      const namedKey = String(item.name || item.platform || item.type || item.key || "").trim().toLowerCase();
+      const namedVal = item.url ?? item.value ?? item.handle ?? "";
+      if (namedKey in out && namedVal) {
+        out[namedKey] = String(namedVal);
+      } else {
+        Object.entries(item).forEach(([rawK, rawV]) => {
+          const key = String(rawK || "").trim().toLowerCase();
+          if (key in out && rawV) out[key] = String(rawV);
+        });
+      }
     }
   });
   return out;

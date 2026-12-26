@@ -58,7 +58,7 @@ import ForgotPassword from "../../pages/auth/ForgotPassword";
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || "").trim();
 
 const LogoClass = "w-15 sm-w-85";
-const NavigationClass = "w-50";
+const NavigationClass = "w-55";
 const ActionClass = "w-35 sm-w-15";
 const CategoryClass = "";
 
@@ -109,7 +109,7 @@ const HeaderLogo = React.memo(({ logoSrc, logoAlt, isStickyConfig, isHeaderWhite
       <Image
         src={logoSrc}
         alt={logoAlt || "Jubilant Metal And Alloys"}
-        className="object-contain w-90 sm-w-50"
+        className="object-contain w-full sm-w-50"
         style={{ height: "60px" }}
       />
     ) : (
@@ -1136,23 +1136,26 @@ const Header = () => {
     [vendorCategories, vendorProducts]
   );
 
-  const categoryMenuItems = React.useMemo(
-    () => [
-      ...vendorCategories.map((cat) => {
-        const label = cat.categoryName || cat.name || cat.title || "";
-        const id = String(cat.id || cat._id || "");
-        return {
-          label,
-          href: `/product?category=${encodeURIComponent(label)}`,
-          hasMegaMenu: true,
-          megaMenuKey: cat.megaMenuKey || cat.slug || id || label.toLowerCase().replace(/[^a-z0-9]/g, "-"),
-          badge: cat.badge || null,
-        };
-      }),
+  const categoryMenuItems = React.useMemo(() => {
+    const items = vendorCategories.slice(0, 5).map((cat) => {
+      const label = cat.categoryName || cat.name || cat.title || "";
+      const id = String(cat.id || cat._id || "");
+      return {
+        label,
+        href: `/product?category=${encodeURIComponent(label)}`,
+        hasMegaMenu: true,
+        megaMenuKey: cat.megaMenuKey || cat.slug || id || label.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+        badge: cat.badge || null,
+      };
+    });
+    if (items.length > 0) {
+      items.push({ label: "View All", href: "/category", hasMegaMenu: false });
+    }
+    return [
+      ...items,
       ...(header.bottomBar?.menu || []).filter((item) => item && !item.isDeleted && item.isActive !== false),
-    ],
-    [vendorCategories]
-  );
+    ];
+  }, [vendorCategories]);
 
   const vendorCfg = React.useMemo(() => parseVendorConfig(vendorUser?.config), [vendorUser?.config]);
   const isStickyConfig = Boolean(vendorCfg.Header_Fixed ?? vendorCfg.HeaderSticky ?? true);

@@ -1,62 +1,103 @@
-import React from 'react';
-import { Outlet } from 'react-router-dom';
-import Loader from '../common/generic/Loader';
+import React, { useEffect, useMemo, useState } from "react";
+import { Outlet } from "react-router-dom";
 
-import Header from './Header';
-import Footer from './Footer';
-const Chatbot = React.lazy(() => import('./Chatbot'));
-
-import Button from '../common/Button';
-import { ToastContainer } from '../common/Toast';
+import Header from "./Header";
+import Footer from "./Footer";
+import Button from "../common/Button";
+import { ToastContainer } from "../common/Toast";
+import { getUsersApi } from "../../api";
+import { useUsers, normalizeUser } from "../../feature";
 import {
-  getSocialLinks,
-  openExternalLink
-} from '../../utils';
+  SOCIAL_HANDLES_CONFIG,
+  findVendorByMobile,
+  parseSocialArray,
+  unwrapUserList,
+} from "../../utils";
 
-const socialLinks = getSocialLinks();
+const Chatbot = React.lazy(() => import("./Chatbot"));
+const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || "").trim();
 
-const Layout = () => (
+const SOCIAL_META = {
+  instagram: { cls: "ig", tip: "Instagram", icon: "Instagram" },
+  youtube: { cls: "yt", tip: "YouTube", icon: "YouTube" },
+  facebook: { cls: "fb", tip: "Facebook", icon: "Facebook" },
+  whatsapp: { cls: "wa", tip: "Chat on WhatsApp", icon: "WhatsApp" },
+  linkedin: { cls: "li", tip: "LinkedIn", icon: "LinkedIn" },
+  twitter: { cls: "tw", tip: "Twitter / X", icon: "Twitter" },
+};
+
+const Layout = () => {
+  const { users } = useUsers();
+  const [apiVendorUser, setApiVendorUser] = useState(null);
+  const fetchedRef = React.useRef(false);
+
+  const vendorUser = useMemo(
+    () => (VENDOR_MOBILE ? findVendorByMobile([...(apiVendorUser ? [apiVendorUser] : []), ...(users || [])], VENDOR_MOBILE) : null),
+    [apiVendorUser, users]
+  );
+
+  useEffect(() => {
+    if (!VENDOR_MOBILE || fetchedRef.current) return;
+    const hasSocial = vendorUser && Array.isArray(vendorUser.social) && vendorUser.social.length > 0;
+    if (hasSocial) return;
+    fetchedRef.current = true;
+    getUsersApi({ limit: 100, isDeleted: false, isActive: true, website: true, mobile: VENDOR_MOBILE })
+      .then((res) => {
+        const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
+        if (found) setApiVendorUser(found);
+      })
+      .catch(() => {});
+  }, [vendorUser]);
+
+  const socialItems = useMemo(() => {
+    const parsed = parseSocialArray(vendorUser?.social);
+    return SOCIAL_HANDLES_CONFIG.reduce((acc, cfg) => {
+      const val = String(parsed[cfg.key] || "").trim();
+      const meta = SOCIAL_META[cfg.key];
+      if (val && meta) {
+        acc.push({ id: cfg.key, ...meta, url: cfg.getHref(val) });
+      }
+      return acc;
+    }, []);
+  }, [vendorUser]);
+
+  return (
     <>
-        <Header />
+      <Header />
 
-        <main className="w-full">
-            <React.Suspense fallback={null}>
-                <Outlet />
-            </React.Suspense>
-        </main>
-
-        {socialLinks?.length > 0 && (
-            <aside
-                aria-label="Social and Contact Bar"
-                style={{ top: '35%' }}
-                className="fixed right-0 z-99 overflow-hidden mx-5"
-            >
-                <div className="grid-cols-1 gap-6">
-                    {socialLinks?.map((item) => (
-                        <Button
-                            key={item?.id}
-                            version="icon"
-                            bg={item?.bg}
-                            icon={item?.icon}
-                            iconWidth="20"
-                            iconHeight="20"
-                            iconFill="var(--white)"
-                            aria-label={item?.id}
-                            onClick={() => openExternalLink(item?.url)}
-                            className="rounded-5 flex"
-                        />
-                    ))}
-                </div>
-            </aside>
-        )}
-
+      <main className="w-full">
         <React.Suspense fallback={null}>
-            <Chatbot />
+          <Outlet />
         </React.Suspense>
-        <ToastContainer />
+      </main>
 
-        <Footer />
+      {socialItems.length > 0 && (
+        <aside aria-label="Social and Contact Bar" className="social3d grid-cols-1 gap-12">
+          {socialItems.map((s) => (
+            <Button
+              key={s.id}
+              version="social3d"
+              className={s.cls}
+              href={s.url}
+              tooltip={s.tip}
+              icon={s.icon}
+              iconWidth="20"
+              iconHeight="20"
+              iconFill="#ffffff"
+              aria-label={s.tip}
+            />
+          ))}
+        </aside>
+      )}
+
+      <React.Suspense fallback={null}>
+        <Chatbot />
+      </React.Suspense>
+      <ToastContainer />
+
+      <Footer />
     </>
-);
+  );
+};
 
 export default Layout;

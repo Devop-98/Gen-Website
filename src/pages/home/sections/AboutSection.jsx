@@ -12,11 +12,11 @@ const AboutSection = React.memo(() => {
         <div className="w-full py-60">
             <div className="grid-cols-2 sm-grid-cols-1 items-center gap-12">
                 <div>
-                    <p className="text-primary font-600 small-text uppercase mb-12">
+                    <p className="text-primary font-500 para-text uppercase mb-12">
                         Your Trusted Shipping Partner
                     </p>
 
-                    <h2 className="large-text font-700 text-dark uppercase">
+                    <h2 className="large-text font-500 text-dark uppercase">
                         Expert Ship Freight Services, Deliver Worldwide with Ease
                     </h2>
                     <p className="para-text text-gray font-400 mt-12">

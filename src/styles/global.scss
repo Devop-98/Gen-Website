@@ -151,3 +151,261 @@ body.privacy-protected {
 .leaflet-popup-content p {
     margin: 0px !important;
 }
+
+
+/* ======================= Start-ButtonAnimations ======================= */
+.social3d {
+    position: fixed;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 999;
+}
+
+.social3d-item {
+    --face: #444;
+    --edge: #222;
+    --glow: rgba(0, 0, 0, 0.4);
+    position: relative;
+    display: block;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-decoration: none;
+    perspective: 300px;
+    outline: none;
+    cursor: pointer;
+}
+
+.social3d-item .key {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+    background: var(--face);
+    color: #fff;
+    box-shadow: 0 1px 0 var(--edge), 0 2px 0 var(--edge), 0 3px 0 var(--edge),
+        0 6px 10px var(--glow), inset 0 1.5px 1px rgba(255, 255, 255, 0.5),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.18);
+    transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.25s;
+}
+
+.social3d-item .key::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    top: 2px;
+    height: 55%;
+    border-radius: 5px 5px 20% 20%;
+    background: linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.04));
+    pointer-events: none;
+}
+
+.social3d-item .key-icon {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+}
+
+.social3d-item:hover .key,
+.social3d-item:focus-visible .key {
+    transform: translate(-4px, -5px) rotateX(10deg) rotateY(-16deg) scale(1.08);
+    box-shadow: 1px 1px 0 var(--edge), 2px 2px 0 var(--edge), 3px 4px 0 var(--edge),
+        4px 9px 16px var(--glow), inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.18);
+}
+
+.social3d-item:active .key {
+    transform: translateY(3px);
+    transition-duration: 0.08s;
+    box-shadow: 0 1px 0 var(--edge), 0 3px 6px var(--glow), inset 0 1.5px 1px rgba(255, 255, 255, 0.4);
+}
+
+.social3d-item:focus-visible .key {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+.social3d-item .tip {
+    position: absolute;
+    right: calc(100% + 24px);
+    top: 50%;
+    font-size: 12px;
+    transform: translate(10px, -50%);
+    background: var(--white);
+    color: var(--dark);
+    padding: 5px 13px;
+    border-radius: 5px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: 0.25s;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+.social3d-item .tip::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    margin-top: -5px;
+    border: 5px solid transparent;
+    border-left-color: #fff;
+}
+
+.social3d-item:hover .tip,
+.social3d-item:focus-visible .tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+}
+
+.social3d-item.ig {
+    --face: radial-gradient(circle at 30% 107%, #fdf497 0 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
+    --edge: #8a1c6b;
+    --glow: rgba(214, 36, 159, 0.26);
+}
+
+.social3d-item.yt {
+    --face: linear-gradient(145deg, #ff4b4b, #d40000);
+    --edge: #8c0000;
+    --glow: rgba(255, 0, 0, 0.24);
+}
+
+.social3d-item.fb {
+    --face: linear-gradient(145deg, #3b9bff, #0a5fd6);
+    --edge: #06408f;
+    --glow: rgba(24, 119, 242, 0.26);
+}
+
+.social3d-item.wa {
+    --face: linear-gradient(145deg, #4ee27a, #17a94b);
+    --edge: #0d6e30;
+    --glow: rgba(37, 211, 102, 0.26);
+}
+
+.social3d-item.li {
+    --face: linear-gradient(145deg, #2b8be6, #0a66c2);
+    --edge: #053e78;
+    --glow: rgba(10, 102, 194, 0.26);
+}
+
+.social3d-item.tw {
+    --face: linear-gradient(145deg, #334155, #0f172a);
+    --edge: #020617;
+    --glow: rgba(15, 23, 42, 0.26);
+}
+
+.social3d-item.bot {
+    --face: linear-gradient(145deg, #eb2f3d, var(--primary, #c81e2b));
+    --edge: #7f121b;
+    --glow: rgba(200, 30, 43, 0.24);
+}
+
+.btn-anim {
+    transition: transform 0.24s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, filter 0.2s ease;
+    will-change: transform;
+}
+
+.btn-anim:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.04);
+}
+
+.btn-anim:not(.bg-transparent):hover:not(:disabled) {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+}
+
+.btn-anim:active:not(:disabled) {
+    transform: translateY(1px) scale(0.96);
+    box-shadow: none;
+}
+
+.btn-anim:focus-visible {
+    outline: 2px solid var(--primary, #c81e2b);
+    outline-offset: 2px;
+}
+
+.btn-cart-added {
+    background-color: #16a34a !important;
+    color: #fff !important;
+    border-color: #16a34a !important;
+}
+
+.btn-cart-added .btn-cart-inner {
+    animation: btnCartPop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.cart-flyer {
+    position: fixed;
+    z-index: 9999;
+    width: 28px;
+    height: 28px;
+    margin: -14px 0 0 -14px;
+    border-radius: 9999px;
+    background: var(--primary, #dc2626);
+    color: #fff;
+    font: 700 12px/1 system-ui, sans-serif;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+@keyframes btnCartPop {
+    0% {
+        transform: scale(0.85);
+    }
+
+    60% {
+        transform: scale(1.08);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+@media (max-width: 640px) {
+    .social3d {
+        top: 40%;
+        right: 8px;
+        transform: none;
+    }
+
+    .social3d-item {
+        width: 35px;
+        height: 35px;
+    }
+
+    .social3d-item .key {
+        border-radius: 8px;
+    }
+
+    .social3d-item .key-icon svg {
+        width: 21px;
+        height: 21px;
+    }
+
+    .social3d-item .tip {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .social3d *,
+    .social3d-item,
+    .social3d-item *,
+    .btn-anim {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+/* ======================= End-ButtonAnimations ======================= */

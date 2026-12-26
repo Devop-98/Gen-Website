@@ -429,13 +429,14 @@ export const BlogCard = memo(({ item, post, data, onClick, onSelect, className =
 });
 BlogCard.displayName = 'BlogCard';
 
-export const CategoryGrid = memo(({ items = [], variant = 1, onCategoryClick }) => {
+export const CategoryGrid = memo(({ items = [], variant = 1, showAll = false, onCategoryClick }) => {
   if (!items.length) return null;
 
   if (variant === 2) {
+    const visible = showAll ? items : items.slice(0, 6);
     return (
       <div className="grid-cols-6 sm-grid-cols-3 mt-30 gap-12">
-        {items.slice(0, 6).map((cat, idx) => {
+        {visible.map((cat, idx) => {
           const title = cat.categoryName || cat.name || cat.title || 'Category';
           return (
             <div key={cat.id || cat._id || idx} className="px-12 py-16 border-ec rounded-10 cursor-pointer text-center" onClick={() => onCategoryClick?.(cat)}>
@@ -449,6 +450,7 @@ export const CategoryGrid = memo(({ items = [], variant = 1, onCategoryClick }) 
   }
 
   if (variant === 3) {
+    const visible = showAll ? items : items.slice(0, 3);
     return (
       <>
         <style>{`
@@ -458,13 +460,13 @@ export const CategoryGrid = memo(({ items = [], variant = 1, onCategoryClick }) 
           .category-card:hover .card-image-right { clip-path: polygon(10% 0, 100% 0, 100% 100%, 0% 100%); }
         `}</style>
         <div className="grid-cols-3 sm-grid-cols-1 mt-30" style={{ gap: '20px' }}>
-          {items.slice(0, 3).map((cat, idx) => {
+          {visible.map((cat, idx) => {
             const title = cat.categoryName || cat.name || cat.title || 'Category';
-            const accent = cat.accentColor || 'var(--primary)';
+            const accent = cat.accentColor || '#2563EB';
             return (
               <div key={cat.id || cat._id || idx} className="category-card bg-forth rounded-5 overflow-hidden flex cursor-pointer relative" onClick={() => onCategoryClick?.(cat)}>
                 <div className="w-50 sm-w-60 p-20">
-                  <div className="icon-lg rounded-5" style={{ backgroundColor: cat.bgColor || 'var(--light-primary)', color: accent }}>
+                  <div className="icon-lg rounded-5" style={{ backgroundColor: cat.bgColor || '#EFF6FF', color: accent }}>
                     <Icon name={cat.iconName || 'Layers'} width="22" height="22" stroke={accent} />
                   </div>
                   <h3 className="mid-text text-dark font-600 pt-8">{title}</h3>
