@@ -8,150 +8,73 @@ import Button from "../common/Button";
 import Modal from "../common/Modal";
 import Dropdown from "../common/Dropdown";
 import Badge from "../common/Badge";
-import Fields from "../forms/Fields";
-import EnquiryModal from "./generic/Enquiy";
+import Cart, { CartButton } from "./generic/Cart";
+import {
+  apiSlice,
+  getUsersApi,
+  useClearAllNotificationsMutation,
+  useGetNotificationsQuery,
+  useMarkNotificationReadMutation,
+  useRespondNotificationActionMutation,
+} from "../../api";
+import {
+  useUsers,
+  normalizeUser,
+  useAuth,
+  setAuthUser,
+  useProducts,
+  useProductCategories,
+} from "../../feature";
+import {
+  header,
+  resolveImagePath,
+  ALL_LANGUAGES,
+  changeWebsiteLanguage,
+  getSavedLanguage,
+  formatRelativeTime,
+  getAccountId,
+  getSavedAccounts,
+  getInitials,
+  findVendorByMobile,
+  pickUrl,
+  parseVendorConfig,
+  unwrapUserList,
+  matchesVendorRef,
+  formatVendorAddress,
+  buildProfileSummary,
+  buildAccountSwitcherList,
+  buildDynamicMegaMenu,
+  isAdminOrDevAdmin,
+  showToast,
+  signOutAllAccounts,
+  signOutCurrentAccount,
+  switchAccountSession,
+  upsertSavedAccount,
+} from "../../utils";
+import Login from "../../pages/auth/Login";
+import Register from "../../pages/auth/Register";
+import ForgotPassword from "../../pages/auth/ForgotPassword";
 
-import { header, configData, productsData, categoriesData } from "../../utils/apiData";
-import { resolveImagePath } from "../../utils/imageResolver";
-import { useCart } from "../../feature/cartSlice";
-import { ALL_LANGUAGES, changeWebsiteLanguage, getSavedLanguage } from "../../utils/i18n";
+const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || "").trim();
 
-const formatMegaProduct = (p) => ({
-  id: p.id,
-  title: p.name,
-  name: p.name,
-  image: resolveImagePath(p.image),
-  href: `/product/${p.id}`,
-  badge: p.badge?.text,
-  price: p.priceFormatted || (p.price ? `₹${p.price}` : null),
-});
+const LogoClass = "w-15 sm-w-85";
+const NavigationClass = "w-50";
+const ActionClass = "w-35 sm-w-15";
+const CategoryClass = "";
 
-const buildDynamicMegaMenu = () => {
-  const menu = {};
-  const realProducts = (productsData || []).filter((p) => !p.isBanner);
-
-  (categoriesData || []).forEach((cat) => {
-    const key = cat.megaMenuKey || cat.slug;
-    const catProducts = realProducts.filter(
-      (p) => p.categoryId === cat.id || p.category?.toLowerCase() === cat.name?.toLowerCase() || p.megaMenuKey === key
-    );
-
-    const subCatMap = new Map();
-    const definedSubCategories = (cat.subCategories && cat.subCategories.length > 0)
-      ? cat.subCategories.slice(0, 4)
-      : [];
-
-    definedSubCategories.forEach((sub) => {
-      const subId = typeof sub === "string" ? sub.toLowerCase().replace(/[^a-z0-9]/g, "-") : String(sub.id);
-      const subName = typeof sub === "string" ? sub : sub.name;
-      subCatMap.set(subId, { id: subId, name: subName, badge: null, items: [] });
-    });
-
-    catProducts.forEach((p) => {
-      const pSubId = p.subCategoryId ? String(p.subCategoryId).toLowerCase() : "";
-      const pSubName = (p.subCategory || "").toLowerCase();
-      const pName = (p.name || "").toLowerCase();
-
-      let targetSubId = null;
-      for (const [subId, subData] of subCatMap.entries()) {
-        const sName = subData.name.toLowerCase();
-        if (
-          pSubId === subId.toLowerCase() ||
-          pSubName === sName ||
-          pSubName.includes(sName) ||
-          sName.includes(pSubName) ||
-          pName.includes(sName)
-        ) {
-          targetSubId = subId;
-          break;
-        }
-      }
-
-      if (!targetSubId && subCatMap.size < 4) {
-        targetSubId = p.subCategoryId || (p.subCategory ? p.subCategory.toLowerCase().replace(/[^a-z0-9]/g, "-") : `sub-${subCatMap.size + 1}`);
-        subCatMap.set(targetSubId, {
-          id: targetSubId,
-          name: p.subCategory || p.name,
-          badge: p.badge?.text === "Coming Soon" ? "Coming Soon" : p.badge?.text || null,
-          items: [],
-        });
-      }
-
-      if (targetSubId && subCatMap.has(targetSubId)) {
-        const subObj = subCatMap.get(targetSubId);
-        if (subObj.items.length < 4) {
-          subObj.items.push(formatMegaProduct(p));
-        }
-      }
-    });
-
-    const subCategoriesList = Array.from(subCatMap.values()).slice(0, 4);
-    subCategoriesList.forEach((sub) => {
-      if (!sub.items.length) {
-        sub.items = catProducts.slice(0, 4).map(formatMegaProduct);
-      } else if (sub.items.length > 4) {
-        sub.items = sub.items.slice(0, 4);
-      }
-    });
-
-    menu[key] = { id: cat.id, name: cat.name, categories: subCategoriesList };
-  });
-
-  return menu;
-};
-
-const dynamicMegaMenu = buildDynamicMegaMenu();
-
-const categoryMenuItems = [
-  ...(categoriesData || []).map((cat) => ({
-    label: cat.name || cat.title,
-    href: `/product?category=${encodeURIComponent(cat.name || cat.title)}`,
-    hasMegaMenu: true,
-    megaMenuKey: cat.megaMenuKey || cat.slug,
-    badge: cat.badge || null,
-  })),
-  ...(header.bottomBar?.menu || []),
-];
-
-const headerType = configData?.Header?.HeaderType ?? configData?.Header?.[0]?.HeaderType ?? 1;
-const isStickyConfig = Boolean(configData?.Header?.HeaderSticky);
-
-const LogoClass = {
-  1: "w-25 sm-w-85",
-  2: "w-15 sm-w-85",
-  3: "w-15 sm-w-85",
-  4: "w-15 sm-w-85",
-}[headerType] || "w-25 sm-w-85";
-
-const NavigationClass = {
-  1: "w-50 justify-center",
-  2: "w-60 justify-start",
-  3: "w-70 justify-end",
-  4: "w-70 justify-end",
-}[headerType] || "w-50 justify-center";
-
-const ActionClass = {
-  1: "w-25 sm-w-15",
-  2: "w-25 sm-w-15",
-  3: "w-25 sm-w-15",
-  4: "w-20 sm-w-15",
-}[headerType] || "w-25 sm-w-15";
-
-const CategoryClass = {
-  1: "justify-between",
-  2: "justify-start",
-}[configData?.Header?.HeaderCategory] || "justify-between";
-
-const getNavColor = (isHeaderWhite, isActive = false) => {
+const getNavColor = (isStickyConfig, isHeaderWhite, isActive = false) => {
   if (isActive) return "var(--primary)";
   return !isStickyConfig || isHeaderWhite ? "var(--dark)" : "var(--white)";
 };
 
-const getIconColor = (isHeaderWhite) => (!isStickyConfig || isHeaderWhite ? "#161616" : "#FFFFFF");
+const getIconColor = (isStickyConfig, isHeaderWhite) =>
+  !isStickyConfig || isHeaderWhite ? "#161616" : "#FFFFFF";
 
-const HeaderTopBar = React.memo(() => {
-  if (configData?.Header?.[0]?.HeaderTopBar === false) return null;
-  const { location: loc, email, timing } = header.topBar || {};
+const HeaderTopBar = React.memo(({ show, vendorUser }) => {
+  if (!show) return null;
+  const loc = formatVendorAddress(vendorUser?.address) || header.topBar?.location || "Mumbai";
+  const email = vendorUser?.email || header.topBar?.email || "jubliant@gmail.com";
+  const timing = header.topBar?.timing || "Mon–Fri 09:00 AM – 06:00 PM";
 
   return (
     <Container style={{ background: "var(--primary)" }} className="sm-hidden md-hidden">
@@ -159,20 +82,20 @@ const HeaderTopBar = React.memo(() => {
         <div className="flex items-center gap-12">
           <div className="flex items-center gap-6">
             <Icon name="MapPin" width="14" height="14" stroke="var(--white)" />
-            <p>{loc || "Riverside Park EU-1001"}</p>
+            <p>{loc}</p>
           </div>
           <span>|</span>
           <div className="flex items-center gap-6">
             <Icon name="Mail" width="14" height="14" stroke="var(--white)" />
-            <a href={`mailto:${email || "hello@Infitech.com"}`} className="text-white">
-              {email || "hello@Infitech.com"}
+            <a href={`mailto:${email}`} className="text-white">
+              {email}
             </a>
           </div>
         </div>
 
         <div className="flex items-center gap-6">
           <Icon name="Clock" width="14" height="14" stroke="var(--white)" />
-          <p>{timing || "Mon–Fri 09:00 AM – 06:00 PM"}</p>
+          <p>{timing}</p>
         </div>
       </div>
     </Container>
@@ -180,24 +103,33 @@ const HeaderTopBar = React.memo(() => {
 });
 HeaderTopBar.displayName = "HeaderTopBar";
 
-const HeaderLogo = React.memo(({ isHeaderWhite, onCloseMobile }) => (
+const HeaderLogo = React.memo(({ logoSrc, logoAlt, isStickyConfig, isHeaderWhite, onCloseMobile }) => (
   <NavLink to="/home" className={LogoClass} onClick={onCloseMobile}>
-    <Image
-      src={resolveImagePath(!isStickyConfig || isHeaderWhite ? "transparent.png" : "white.png")}
-      alt="Jubilant Metal And Alloys"
-      className="object-contain w-90 sm-w-50"
-      style={{ height: "60px" }}
-    />
+    {logoSrc ? (
+      <Image
+        src={logoSrc}
+        alt={logoAlt || "Jubilant Metal And Alloys"}
+        className="object-contain w-90 sm-w-50"
+        style={{ height: "60px" }}
+      />
+    ) : (
+      <span
+        className="font-600 mid-text"
+        style={{ color: getNavColor(isStickyConfig, isHeaderWhite) }}
+      >
+        {logoAlt || "Jubilant Metal And Alloys"}
+      </span>
+    )}
   </NavLink>
 ));
 HeaderLogo.displayName = "HeaderLogo";
 
-const LanguageDropdown = React.memo(({ isHeaderWhite, align = "right", className = "", showFlagOnMobile = true }) => {
+const LanguageDropdown = React.memo(({ isStickyConfig, isHeaderWhite, align = "right", className = "", showFlagOnMobile = true }) => {
   const [isOpen, setIsOpen] = React.useState(false);
   const triggerRef = React.useRef(null);
   const currentCode = getSavedLanguage();
   const currentLang = ALL_LANGUAGES.find((l) => l.code === currentCode) || ALL_LANGUAGES[0];
-  const color = isOpen ? "var(--primary)" : getNavColor(isHeaderWhite, false);
+  const color = isOpen ? "var(--primary)" : getNavColor(isStickyConfig, isHeaderWhite, false);
 
   return (
     <div className={`relative flex items-center ${className}`}>
@@ -274,6 +206,7 @@ const NavItem = React.memo(
     pathname,
     hoveredNav,
     activeMegaMenu,
+    isStickyConfig,
     isHeaderWhite,
     onMouseEnter,
     onMouseLeave,
@@ -284,7 +217,13 @@ const NavItem = React.memo(
     const isActive = pathname === item.href;
     const isHovered = hoveredNav === (item.label || item.href);
     const isItemMegaActive = Boolean(activeMegaMenu) && item.megaMenuKey && item.megaMenuKey === activeMegaMenu;
-    const linkColor = getNavColor(isHeaderWhite, isActive || isHovered || isItemMegaActive);
+    const linkColor = isBottom
+      ? getNavColor(isStickyConfig, isHeaderWhite, isActive || isHovered || isItemMegaActive)
+      : isHovered || isItemMegaActive
+        ? "var(--primary)"
+        : !isStickyConfig || isHeaderWhite
+          ? "var(--dark)"
+          : "var(--white)";
 
     return (
       <div
@@ -296,7 +235,13 @@ const NavItem = React.memo(
         <NavLink
           to={item.href || "/product"}
           className={`font-500 cursor-pointer flex items-center gap-6 ${textClass}`}
-          style={{ color: linkColor }}
+          style={{
+            color: linkColor,
+            ...(!isBottom && {
+              borderBottom: isActive ? "2px solid var(--primary)" : "2px solid transparent",
+              paddingBottom: "3px",
+            }),
+          }}
         >
           <span>{item.label}</span>
           {item.badge && <Badge text={item.badge} color={item.badgeColor || item.badgeTheme} size="xs" shape="pill" />}
@@ -320,7 +265,7 @@ const NavItem = React.memo(
 NavItem.displayName = "NavItem";
 
 const HeaderNavigation = React.memo(
-  ({ pathname, hoveredNav, activeMegaMenu, isHeaderWhite, onNavMouseEnter, onNavMouseLeave }) => (
+  ({ pathname, hoveredNav, activeMegaMenu, isStickyConfig, isHeaderWhite, onNavMouseEnter, onNavMouseLeave }) => (
     <div className={`${NavigationClass} sm-hidden md-hidden flex items-center h-full gap-4`}>
       {header.navLinks?.map((item) => (
         <NavItem
@@ -329,20 +274,20 @@ const HeaderNavigation = React.memo(
           pathname={pathname}
           hoveredNav={hoveredNav}
           activeMegaMenu={activeMegaMenu}
+          isStickyConfig={isStickyConfig}
           isHeaderWhite={isHeaderWhite}
           onMouseEnter={onNavMouseEnter}
           onMouseLeave={onNavMouseLeave}
         />
       ))}
-      <LanguageDropdown isHeaderWhite={isHeaderWhite} align="right" />
     </div>
   )
 );
 HeaderNavigation.displayName = "HeaderNavigation";
 
 const HeaderBottomBar = React.memo(
-  ({ pathname, hoveredNav, activeMegaMenu, isHeaderWhite, onNavMouseEnter, onNavMouseLeave }) => {
-    if (configData?.Header?.[0]?.HeaderBottomBar === false || !categoryMenuItems.length) return null;
+  ({ show, categoryMenuItems = [], pathname, hoveredNav, activeMegaMenu, isStickyConfig, isHeaderWhite, onNavMouseEnter, onNavMouseLeave }) => {
+    if (!show || !categoryMenuItems.length) return null;
 
     return (
       <div className="sm-hidden md-hidden w-full" style={{ borderTop: "1px solid rgba(255, 255, 255, 0.1)" }}>
@@ -355,6 +300,7 @@ const HeaderBottomBar = React.memo(
                 pathname={pathname}
                 hoveredNav={hoveredNav}
                 activeMegaMenu={activeMegaMenu}
+                isStickyConfig={isStickyConfig}
                 isHeaderWhite={isHeaderWhite}
                 onMouseEnter={onNavMouseEnter}
                 onMouseLeave={onNavMouseLeave}
@@ -371,227 +317,347 @@ const HeaderBottomBar = React.memo(
 );
 HeaderBottomBar.displayName = "HeaderBottomBar";
 
-const CartButton = React.memo(({ isMobile, cartQty, onOpenCart, isHeaderWhite }) => (
-  <div className={`relative ${isMobile ? "flex items-center justify-center" : ""}`}>
-    <Button
-      aria-label="Cart"
-      onClick={onOpenCart}
-      icon="Bag"
-      iconWidth={isMobile ? "22" : "16"}
-      iconHeight={isMobile ? "22" : "16"}
-      iconStrokeWidth={isMobile ? "1.5" : "2"}
-      variant={isMobile ? undefined : "outline"}
-      border={isMobile ? undefined : (!isStickyConfig || isHeaderWhite ? "primary" : "white")}
-      iconStroke={isMobile ? getIconColor(isHeaderWhite) : getNavColor(isHeaderWhite, isHeaderWhite)}
-      version="icon"
-      bg="transparent"
-      className={isMobile ? "" : "rounded-30 p-10"}
-    />
-    {cartQty > 0 && (
-      <p
-        className={`absolute bg-primary text-white rounded-full flex items-center justify-center ${isMobile ? "pointer-events-none" : ""
-          }`}
-        style={
-          isMobile
-            ? { top: "-2px", right: "-2px", width: "18px", height: "18px", fontSize: "10px" }
-            : { top: "-7px", right: "-7px", width: "20px", height: "20px", fontSize: "10px" }
-        }
-      >
-        {cartQty}
-      </p>
-    )}
-  </div>
-));
-CartButton.displayName = "CartButton";
-
-const CartSidebar = React.memo(
-  ({
-    cartItems,
-    cartQty,
-    subtotal,
-    isCartOpen,
-    onCloseCart,
-    onOpenEnquiryModal,
-    onRemove,
-    onSetQuantity,
-    onNavigate,
-  }) => (
-    <Modal
-      type="sidebar"
-      placement="right"
-      size="sm"
-      title={
-        <div className="flex items-center gap-8">
-          <span>Your cart</span>
-          <Badge text={cartQty} color={cartQty > 0 ? "primary" : "secondary"} size="sm" shape="pill" />
-        </div>
-      }
-      footer={null}
-      isOpen={isCartOpen}
-      onClose={onCloseCart}
-    >
-      <div className="grid-cols-1 items-start gap-12 pb-20 mb-100 h-500 overflow-auto">
-        {cartItems.length > 0 ? (
-          <div className="grid-cols-1 gap-12 mt-10">
-            {cartItems.map((item) => (
-              <div key={item.id} className="flex gap-12 items-center relative pb-20 bordb">
-                <div className="w-35 h-100px rounded-5 overflow-hidden">
-                  <Image src={resolveImagePath(item.image)} alt={item.name} className="flex w-full h-full object-cover" />
-                </div>
-
-                <div className="w-65">
-                  <p className="mini-text text-gray font-400">{item.category}</p>
-                  <h4 className="headmini-text text-dark font-600 line-clamp1">{item.name}</h4>
-
-                  <div className="flex items-end justify-between mt-5">
-                    <Fields type="quantity" value={item.quantity} onChange={(val) => onSetQuantity(item.id, val)} />
-                    <p className="small-text font-600 text-danger">₹{((Number(item.price) || 0) * item.quantity).toFixed(2)}</p>
-                  </div>
-                </div>
-
-                <div onClick={() => onRemove(item.id)} className="absolute top-0 right-0 cursor-pointer">
-                  <Icon name="Close" width="16" height="16" stroke="var(--danger)" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-40 bg-forth">
-            <Icon name="Bag" width="48" height="48" stroke="var(--primary)" className="mx-auto mb-10" />
-            <p className="small-text font-500 capitalize text-gray">Your cart is empty</p>
-          </div>
-        )}
-      </div>
-
-      <div className="fixed bottom-0 left-0 w-full bg-forth">
-        <div className="p-15">
-          <div className="flex items-end w-full">
-            <div className="w-80">
-              <h4 className="mid-text text-dark font-600">Estimated total</h4>
-              <p className="mini-text text-gray">Taxes and shipping at checkout</p>
-            </div>
-            <p className="small-text text-dark font-600 w-20 text-right">${subtotal.toFixed(2)}</p>
-          </div>
-          <div className="grid-cols-2 gap-12 mt-12">
-            <Button
-              text="Explore More"
-              onClick={() => {
-                onCloseCart();
-                onNavigate("/products");
-              }}
-              version="v3"
-              bg="tertiary"
-              color="dark"
-              className="rounded-30 font-500"
-            />
-            <Button
-              text="Send Enquiry"
-              onClick={() => {
-                onCloseCart();
-                if (onOpenEnquiryModal) onOpenEnquiryModal();
-                else onNavigate("/connect");
-              }}
-              version="v3"
-              bg="dark"
-              color="white"
-              className="rounded-30 font-500"
-            />
-          </div>
-        </div>
-      </div>
-    </Modal>
-  )
-);
-CartSidebar.displayName = "CartSidebar";
-
-const HeaderActions = React.memo(({ isHeaderWhite, isMobileOpen, setIsMobileOpen, onNavigate, cartQty, onOpenCart }) => {
-  const phone = import.meta.env.VITE_PHONE || "07942562287";
-  const handleCall = () => {
-    window.location.href = `tel:${phone}`;
-  };
-
+const AvatarBox = React.memo(({ image, alt, initials, size = 36, radius = 7, bg = "var(--primary)", color = "#ffffff", fontSize = 13 }) => {
+  const [failedSrc, setFailedSrc] = React.useState(null);
+  const showImg = Boolean(image) && failedSrc !== image;
   return (
-    <div className={`${ActionClass} flex justify-end`}>
-      <div className="sm-hidden md-hidden flex items-center" style={{ gap: "14px" }}>
-        <Button
-          aria-label="Call Us"
-          onClick={handleCall}
-          icon="Phone"
-          iconWidth="16"
-          iconHeight="16"
-          iconStrokeWidth="2"
-          variant="outline"
-          border={!isStickyConfig || isHeaderWhite ? "primary" : "white"}
-          iconStroke={getNavColor(isHeaderWhite, isHeaderWhite)}
-          version="icon"
-          bg="transparent"
-          className="rounded-30 p-10"
-        />
-
-        <CartButton isMobile={false} cartQty={cartQty} onOpenCart={onOpenCart} isHeaderWhite={isHeaderWhite} />
-
-        <Button
-          text="Get A Quote"
-          onClick={() => onNavigate("/connect")}
-          bg="primary"
-          color="white"
-          border="primary"
-          icon={configData?.Header?.HeaderType === 4 ? "" : "ArrowRight"}
-          iconPosition="right"
-          iconWidth="16"
-          iconHeight="16"
-          version="v1"
-          className="rounded-30"
-        />
-      </div>
-
-      <div className="hidden md-flex sm-flex items-center gap-4">
-        <Button
-          aria-label="Call Us"
-          onClick={handleCall}
-          icon="Phone"
-          iconWidth="22"
-          iconHeight="22"
-          iconStrokeWidth="1.5"
-          iconStroke={getIconColor(isHeaderWhite)}
-          version="icon"
-          bg="transparent"
-        />
-
-        <CartButton isMobile={true} cartQty={cartQty} onOpenCart={onOpenCart} isHeaderWhite={isHeaderWhite} />
-
-        <Button
-          onClick={() => setIsMobileOpen((prev) => !prev)}
-          aria-label="Toggle Navigation Menu"
-          icon={isMobileOpen ? "Close" : "Menu"}
-          iconWidth="30"
-          iconHeight="30"
-          iconStrokeWidth="1.5"
-          iconStroke={getIconColor(isHeaderWhite)}
-          version="icon"
-          bg="transparent"
-        />
-      </div>
+    <div
+      className="flex items-center justify-center font-600 overflow-hidden"
+      style={{ width: size, height: size, borderRadius: radius, backgroundColor: bg, color, fontSize, flexShrink: 0 }}
+    >
+      {showImg ? (
+        <Image src={image} alt={alt || "User"} className="w-full h-full object-cover" onError={() => setFailedSrc(image)} />
+      ) : (
+        initials
+      )}
     </div>
   );
 });
+AvatarBox.displayName = "AvatarBox";
+
+const AVATAR_TONES = [
+  ["#dbeafe", "#1d4ed8"],
+  ["#f3e8ff", "#7e22ce"],
+  ["#fef3c7", "#b45309"],
+  ["#dcfce7", "#15803d"],
+  ["#e2e8f0", "#334155"],
+];
+
+const AUTH_TITLES = {
+  login: "Customer Sign In",
+  register: "Customer Registration",
+  forgot: "Forgot Password",
+};
+
+const getNotifId = (n) => n?.id || n?._id;
+const onRowEnter = (e) => { e.currentTarget.style.backgroundColor = "#f8fafc"; };
+const onRowLeave = (e) => { e.currentTarget.style.backgroundColor = "transparent"; };
+
+const MenuActionRow = ({ icon, label, onClick, className = "" }) => (
+  <div
+    onClick={onClick}
+    className={`flex items-center gap-10 px-10 py-9 rounded-5 cursor-pointer ${className}`}
+    onMouseEnter={onRowEnter}
+    onMouseLeave={onRowLeave}
+  >
+    <Icon name={icon} width="16" height="16" stroke="#334155" />
+    <span className="small-text font-500 text-dark">{label}</span>
+  </div>
+);
+
+const NotificationItem = React.memo(({ item, index, isLast, isAdmin, busyId, onRead, onAction }) => {
+  const [bg, fg] = AVATAR_TONES[index % AVATAR_TONES.length];
+  const avatarSrc = resolveImagePath(item.actorAvatar || "");
+  const id = getNotifId(item);
+  const showPendingActions = isAdmin && item.requiresAction && item.actionStatus === "pending";
+  const resolvedBadge = item.actionStatus === "accepted" || item.actionStatus === "declined";
+
+  return (
+    <div
+      onClick={() => item.unread && onRead(id)}
+      style={{ borderBottom: isLast ? "none" : "1px solid #f1f5f9", transition: "background-color 0.15s ease" }}
+      className="flex items-start gap-12 cursor-pointer p-10"
+      onMouseEnter={onRowEnter}
+      onMouseLeave={onRowLeave}
+    >
+      <AvatarBox image={avatarSrc} alt={item.actorName} initials={getInitials(item.actorName)} size={40} radius={5} bg={bg} color={fg} />
+      <div className="w-80">
+        <h6 className="headmini-text line-clamp1 text-dark font-500">
+          {item.actorName || "System"} {item.actionText} {item.targetName}
+        </h6>
+        <p className="mini-text text-gray font-400">
+          {formatRelativeTime(item.createdAt)}
+          {item.context ? ` \u2022 ${item.context}` : ""}
+        </p>
+        {showPendingActions && (
+          <div className="flex items-center gap-8 mt-6" onClick={(e) => e.stopPropagation()}>
+            <Button text="Accept" version="v0" bg="success" color="white" className="px-10 py-4 mini-text" disabled={busyId === id} onClick={() => onAction(id, "accept")} />
+            <Button text="Decline" version="v0" bg="danger" variant="outline" border="danger" color="danger" className="px-10 py-4 mini-text" disabled={busyId === id} onClick={() => onAction(id, "decline")} />
+          </div>
+        )}
+        {!showPendingActions && resolvedBadge && (
+          <span className="inline-block mt-4 mini-text font-600 capitalize" style={{ color: item.actionStatus === "accepted" ? "#15803d" : "#b91c1c" }}>
+            {item.actionStatus}
+          </span>
+        )}
+      </div>
+      <span className="dot rounded-full mt-3" style={{ backgroundColor: item.unread ? "var(--success)" : "transparent" }} />
+    </div>
+  );
+});
+NotificationItem.displayName = "NotificationItem";
+
+const HeaderActions = React.memo(
+  ({
+    isStickyConfig,
+    isHeaderWhite,
+    isMobileOpen,
+    setIsMobileOpen,
+    onNavigate,
+    hasToken,
+    profile,
+    openMenu,
+    toggleMenu,
+    closeMenu,
+    notifTriggerRef,
+    profileTriggerRef,
+    unreadCount,
+    hasNotifications,
+    notifications,
+    isAdmin,
+    busyId,
+    markRead,
+    clearAll,
+    handleNotifAction,
+    accountSwitcherList,
+    handleSelectAccount,
+    handleLogout,
+    handleSignOutAll,
+    onOpenAuth,
+  }) => {
+    const isDarkText = !isStickyConfig || isHeaderWhite;
+    const bellStroke = isDarkText ? "#334155" : "#ffffff";
+
+    return (
+      <div className={`${ActionClass} flex justify-end`} style={{ flexShrink: 0 }}>
+        <div className="sm-hidden md-hidden flex items-center gap-12">
+          <LanguageDropdown isStickyConfig={isStickyConfig} isHeaderWhite={isHeaderWhite} align="right" />
+
+          <CartButton isStickyConfig={isStickyConfig} isHeaderWhite={isHeaderWhite} />
+
+          {hasToken ? (
+            <>
+              <div className="relative">
+                <span ref={notifTriggerRef} className="inline-flex relative">
+                  <Button
+                    icon="Bell"
+                    iconWidth="17"
+                    iconHeight="17"
+                    iconStrokeWidth="1.8"
+                    version="icon"
+                    variant="outline"
+                    bg="transparent"
+                    border={isDarkText ? "#cbd5e1" : "#ffffff66"}
+                    color={bellStroke}
+                    iconStroke={bellStroke}
+                    onClick={() => toggleMenu("notifications")}
+                    aria-label="Notifications"
+                  />
+                  {unreadCount > 0 && (
+                    <span
+                      className="flex items-center justify-center bg-primary rounded-full absolute text-white font-600 pointer-events-none"
+                      style={{ top: "-5px", right: "-5px", width: "18px", height: "18px", fontSize: "10px" }}
+                    >
+                      {unreadCount}
+                    </span>
+                  )}
+                </span>
+
+                <Dropdown
+                  isOpen={openMenu === "notifications"}
+                  onClose={closeMenu}
+                  triggerRef={notifTriggerRef}
+                  align="right"
+                  minWidth="360px"
+                  style={{ maxWidth: "calc(100vw - 24px)", borderRadius: "10px" }}
+                >
+                  <div className="flex items-center justify-between p-10 bordb">
+                    <h5 className="mid-text text-dark font-500">Notifications</h5>
+                    <p
+                      onClick={hasNotifications ? clearAll : undefined}
+                      style={{ color: hasNotifications ? "var(--info)" : "var(--gray)", cursor: hasNotifications ? "pointer" : "default" }}
+                      className="mini-text font-400 capitalize"
+                    >
+                      Clear all
+                    </p>
+                  </div>
+                  <div style={{ maxHeight: "360px", overflowY: "auto" }}>
+                    {hasNotifications ? (
+                      notifications.map((n, index) => (
+                        <NotificationItem
+                          key={getNotifId(n) || index}
+                          item={n}
+                          index={index}
+                          isLast={index === notifications.length - 1}
+                          isAdmin={isAdmin}
+                          busyId={busyId}
+                          onRead={markRead}
+                          onAction={handleNotifAction}
+                        />
+                      ))
+                    ) : (
+                      <p className="mini-text text-gray text-center p-20">No notifications yet</p>
+                    )}
+                  </div>
+                </Dropdown>
+              </div>
+
+              <div className="relative">
+                <div
+                  ref={profileTriggerRef}
+                  onClick={() => toggleMenu("profile")}
+                >
+                  <AvatarBox image={profile.image} alt={profile.name} initials={profile.initials} size={38} />
+                </div>
+
+                <Dropdown
+                  isOpen={openMenu === "profile"}
+                  onClose={closeMenu}
+                  triggerRef={profileTriggerRef}
+                  align="right"
+                  minWidth="260px"
+                  padding="0"
+                  style={{ borderRadius: "5px", border: "1px solid #f1f5f9", maxWidth: "calc(100vw - 24px)" }}
+                >
+                  <div className="flex items-center gap-8 bordb p-10">
+                    <AvatarBox image={profile.image} alt={profile.name} initials={profile.initials} size={40} radius={8} fontSize={14} />
+                    <div className="w-90">
+                      <h5 className="headmini-text font-600 text-dark line-clamp1">{profile.name}</h5>
+                      <p className="mini-text text-gray font-400 line-clamp1">{profile.email || profile.subtext}</p>
+                    </div>
+                  </div>
+
+                  <div className="bordb p-8">
+                    <MenuActionRow icon="Users" label="My Profile" onClick={() => { closeMenu(); onNavigate("/profile"); }} />
+                    {accountSwitcherList.length > 1 && (
+                      <MenuActionRow icon="Logout" label="Sign Out" onClick={handleLogout} />
+                    )}
+                  </div>
+
+                  <div className="bordb px-15 py-10">
+                    <p className="uppercase font-600 text-gray mini-text">Switch Account</p>
+                    <div className="grid-cols-1 gap-4 mt-6">
+                      {accountSwitcherList.map((acc, idx) => (
+                        <div
+                          key={acc.id || acc.subtext || idx}
+                          onClick={() => { handleSelectAccount(acc); closeMenu(); }}
+                          className="flex items-center justify-between gap-10 px-10 py-8 rounded-5 cursor-pointer"
+                          style={{ backgroundColor: acc.active ? "rgba(218, 37, 49, 0.08)" : "transparent" }}
+                          onMouseEnter={(e) => { if (!acc.active) onRowEnter(e); }}
+                          onMouseLeave={(e) => { if (!acc.active) onRowLeave(e); }}
+                        >
+                          <div className="flex items-center gap-10" style={{ minWidth: 0, flex: 1 }}>
+                            <AvatarBox image={acc.image} alt={acc.name} initials={acc.initials} size={36} radius="50%" bg="#e2e8f0" color="#475569" fontSize={12} />
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <p className="small-text font-600 text-dark line-clamp1">{acc.name}</p>
+                              <p className="mini-text text-gray font-400 line-clamp1">{acc.subtext}</p>
+                            </div>
+                          </div>
+                          <span
+                            className="flex items-center justify-center rounded-full"
+                            style={{
+                              width: "18px",
+                              height: "18px",
+                              flexShrink: 0,
+                              backgroundColor: acc.active ? "var(--primary)" : "#ffffff",
+                              border: acc.active ? "none" : "1.5px solid #cbd5e1",
+                            }}
+                          >
+                            {acc.active && <span className="rounded-full" style={{ width: "6px", height: "6px", backgroundColor: "#ffffff" }} />}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    {accountSwitcherList.length < 3 && (
+                      <MenuActionRow icon="Plus" label="Add account" className="mt-4" onClick={() => { closeMenu(); onOpenAuth("login"); }} />
+                    )}
+                  </div>
+
+                  <div className="p-10">
+                    <div
+                      onClick={handleSignOutAll}
+                      className="flex items-center justify-center gap-8 px-12 py-10 cursor-pointer rounded-5"
+                      style={{ backgroundColor: "#fef2f2" }}
+                    >
+                      <Icon name="Logout" width="16" height="16" stroke="var(--primary)" />
+                      <span className="small-text font-600" style={{ color: "var(--primary)" }}>Sign out of all accounts</span>
+                    </div>
+                  </div>
+                </Dropdown>
+              </div>
+            </>
+          ) : (
+            <Button
+              text="Sign In"
+              onClick={() => onOpenAuth("login")}
+              version="none"
+              variant='outline'
+              bg={isDarkText ? "primary" : "white"}
+              color={isDarkText ? "white" : "white"}
+              border={isDarkText ? "primary" : "white"}
+              className='py-9 px-16 mini-text'
+            />
+          )}
+        </div>
+
+        <div className="hidden md-flex sm-flex items-center gap-4">
+          <CartButton isMobile isStickyConfig={isStickyConfig} isHeaderWhite={isHeaderWhite} />
+
+          <Button
+            aria-label={hasToken ? "Notifications" : "Customer Login"}
+            onClick={() => (hasToken ? toggleMenu("notifications") : onOpenAuth("login"))}
+            icon={hasToken ? "Bell" : "Users"}
+            iconWidth="22"
+            iconHeight="22"
+            iconStrokeWidth="1.5"
+            iconStroke={getIconColor(isStickyConfig, isHeaderWhite)}
+            version="icon"
+            bg="transparent"
+          />
+
+          <Button
+            onClick={() => setIsMobileOpen((prev) => !prev)}
+            aria-label="Toggle Navigation Menu"
+            icon={isMobileOpen ? "Close" : "Menu"}
+            iconWidth="30"
+            iconHeight="30"
+            iconStrokeWidth="1.5"
+            iconStroke={getIconColor(isStickyConfig, isHeaderWhite)}
+            version="icon"
+            bg="transparent"
+          />
+        </div>
+      </div>
+    );
+  }
+);
 HeaderActions.displayName = "HeaderActions";
 
 const MegaMenu = React.memo(
-  ({ activeMegaMenu, activeCategoryTab, setActiveCategoryTab, onClose, onMouseEnter, onMouseLeave }) => {
-    const currentMenu = React.useMemo(() => {
-      if (!activeMegaMenu) return null;
-      return dynamicMegaMenu?.[activeMegaMenu] || null;
-    }, [activeMegaMenu]);
+  ({ dynamicMegaMenu, activeMegaMenu, onClose, onMouseEnter, onMouseLeave }) => {
+    const items = React.useMemo(() => {
+      const cats = (activeMegaMenu && dynamicMegaMenu?.[activeMegaMenu]?.categories) || [];
+      const unique = new Map();
+      cats.forEach((cat) => {
+        (cat.items || []).forEach((item) => {
+          const key = item.href || item.title;
+          if (key && !unique.has(key)) unique.set(key, item);
+        });
+      });
+      return Array.from(unique.values()).slice(0, 4);
+    }, [dynamicMegaMenu, activeMegaMenu]);
 
-    const categories = React.useMemo(() => (currentMenu?.categories || []).slice(0, 4), [currentMenu]);
-
-    const currentCategory = React.useMemo(
-      () => categories.find((c) => c.id === activeCategoryTab) || categories[0],
-      [categories, activeCategoryTab]
-    );
-
-    if (!currentMenu || !categories.length) return null;
+    if (!activeMegaMenu || !items.length) return null;
 
     return (
       <Dropdown
@@ -601,66 +667,32 @@ const MegaMenu = React.memo(
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
         className="w-full bg-white bordh"
-        style={{ marginTop: "-5px" }}
+        style={{ marginTop: "-10px" }}
       >
         <Container>
-          <div className="flex items-start gap-12 py-20 w-full">
-            <div className="grid-cols-1 w-20">
-              {categories.map((cat) => {
-                const isActive = currentCategory?.id === cat.id;
-
-                return (
-                  <div
-                    key={cat.id}
-                    onMouseEnter={() => setActiveCategoryTab(cat.id)}
-                    onClick={() => setActiveCategoryTab(cat.id)}
-                    className="flex items-center justify-between p-12 rounded-5 cursor-pointer"
-                    style={{
-                      backgroundColor: isActive ? "var(--forth)" : "transparent",
-                      color: isActive ? "var(--dark)" : "#334155",
-                    }}
-                  >
-                    <p className="small-text font-500">{cat.name}</p>
-                    {cat.badge && (
-                      <Badge
-                        text={cat.badge}
-                        color={cat.badgeColor || cat.badgeTheme}
-                        size="xs"
-                        shape="pill"
-                        className="px-12 py-3"
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="w-80">
-              <div key={currentCategory?.id || "category-grid"} className="grid-cols-4 sm-grid-cols-2 gap-12">
-                {currentCategory?.items?.slice(0, 4)?.map((item, idx) => (
-                  <NavLink
-                    key={`${currentCategory?.id || "cat"}-${item.title || item.href || idx}`}
-                    to={item.href || "/products"}
-                    onClick={onClose}
-                  >
-                    <div className="w-full rounded-5 overflow-hidden relative">
-                      <Image
-                        src={resolveImagePath(item.image)}
-                        alt={item.title}
-                        className="w-full h-150 object-cover flex hover:scale-105 transition-transform"
-                      />
-                      {item.badge && (
-                        <div className="absolute top-8 left-8 z-2">
-                          <Badge text={item.badge} color={item.badgeColor || item.badgeTheme} size="xs" shape="pill" />
-                        </div>
-                      )}
+          <div className="grid-cols-5 sm-grid-cols-2 gap-12 py-20 w-full">
+            {items.map((item, idx) => (
+              <NavLink
+                key={`${activeMegaMenu}-${item.href || item.title || idx}`}
+                to={item.href || "/products"}
+                onClick={onClose}
+              >
+                <div className="w-full rounded-5 overflow-hidden relative">
+                  <Image
+                    src={resolveImagePath(item.image)}
+                    alt={item.title}
+                    className="w-full h-150 object-cover flex hover:scale-105 transition-transform"
+                  />
+                  {item.badge && (
+                    <div className="absolute top-8 left-8 z-2">
+                      <Badge text={item.badge} color={item.badgeColor || item.badgeTheme} size="xs" shape="pill" />
                     </div>
-                    <p className="small-text line-clamp1 font-500 text-dark mt-6">{item.title}</p>
-                    {item.price && <p className="mini-text text-danger font-600 mt-1">{item.price}</p>}
-                  </NavLink>
-                ))}
-              </div>
-            </div>
+                  )}
+                </div>
+                <p className="small-text line-clamp1 font-500 text-dark mt-6">{item.title}</p>
+                {item.price && <p className="mini-text text-danger font-600 mt-1">{item.price}</p>}
+              </NavLink>
+            ))}
           </div>
         </Container>
       </Dropdown>
@@ -669,7 +701,7 @@ const MegaMenu = React.memo(
 );
 MegaMenu.displayName = "MegaMenu";
 
-const MobileMenu = React.memo(({ isMobileOpen, pathname, onClose, onNavigate }) => {
+const MobileMenu = React.memo(({ categoryMenuItems = [], dynamicMegaMenu = {}, isMobileOpen, pathname, onClose, onNavigate }) => {
   const [menuView, setMenuView] = React.useState({ level: 0 });
 
   React.useEffect(() => {
@@ -863,21 +895,269 @@ const Header = () => {
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [hoveredNav, setHoveredNav] = React.useState(null);
   const [activeMegaMenu, setActiveMegaMenu] = React.useState(null);
-  const [activeCategoryTab, setActiveCategoryTab] = React.useState(null);
-  const [isEnquiryModalOpen, setIsEnquiryModalOpen] = React.useState(false);
+  const [authModalMode, setAuthModalMode] = React.useState(null);
+  const [isClient, setIsClient] = React.useState(false);
+  const [openMenu, setOpenMenu] = React.useState(null);
+  const [busyId, setBusyId] = React.useState(null);
+  const [savedTick, setSavedTick] = React.useState(0);
 
+  const notifTriggerRef = React.useRef(null);
+  const profileTriggerRef = React.useRef(null);
   const megaMenuTimerRef = React.useRef(null);
+  const fetchedRef = React.useRef(false);
+  const [apiVendorUser, setApiVendorUser] = React.useState(null);
+  const { users } = useUsers();
+  const { user: authUser, dispatch } = useAuth();
+  const { products, getProducts } = useProducts();
+  const { productCategories, getProductCategories } = useProductCategories();
 
-  const {
-    cartItems,
-    cartQty,
-    subtotal,
-    removeFromCart,
-    updateQuantity,
-    setExactQuantity = updateQuantity,
-    isCartOpen,
-    setIsCartOpen,
-  } = useCart();
+  React.useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  const hasToken = isClient && Boolean(authUser && typeof localStorage !== "undefined" && localStorage.getItem("token"));
+  const userKey = String(getAccountId(authUser));
+  const isAdmin = isAdminOrDevAdmin(authUser);
+  const [dismissedState, setDismissedState] = React.useState({ userKey: "", ids: [] });
+  const dismissedIds = React.useMemo(
+    () => (dismissedState.userKey === userKey ? dismissedState.ids : []),
+    [dismissedState, userKey],
+  );
+
+  const { data: notifRes, refetch: refetchNotifications } = useGetNotificationsQuery(
+    { limit: 20, unreadOnly: true },
+    { skip: !hasToken, pollingInterval: 60000, refetchOnFocus: true, refetchOnReconnect: true, refetchOnMountOrArgChange: true },
+  );
+  const [markNotificationRead] = useMarkNotificationReadMutation();
+  const [clearAllNotifications] = useClearAllNotificationsMutation();
+  const [respondNotificationAction] = useRespondNotificationActionMutation();
+
+  const notifData = notifRes?.data || notifRes || {};
+  const rawNotifs = React.useMemo(
+    () => (Array.isArray(notifData.notifications) ? notifData.notifications : []),
+    [notifData.notifications],
+  );
+  const unreadNotifs = React.useMemo(
+    () => rawNotifs.filter((n) => n.unread !== false && !dismissedIds.includes(getNotifId(n))),
+    [rawNotifs, dismissedIds],
+  );
+  const notifications = React.useMemo(() => unreadNotifs.slice(0, 5), [unreadNotifs]);
+  const pendingDismissCount = React.useMemo(
+    () => rawNotifs.filter((n) => n.unread !== false && dismissedIds.includes(getNotifId(n))).length,
+    [rawNotifs, dismissedIds],
+  );
+  const unreadCount = Math.max(0, Number(notifData.unreadCount ?? unreadNotifs.length) - pendingDismissCount);
+  const hasNotifications = notifications.length > 0;
+
+  React.useEffect(() => {
+    if (!hasToken) return undefined;
+    refetchNotifications();
+    let timer = null;
+    const onMutated = () => {
+      refetchNotifications();
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => refetchNotifications(), 750);
+    };
+    const onRealtime = (e) => {
+      if (e?.detail?.entityType === "Notification" || e?.detail?.data?.hasNotification) {
+        refetchNotifications();
+      }
+    };
+    window.addEventListener("api-mutation-completed", onMutated);
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener("api-mutation-completed", onMutated);
+      window.removeEventListener("realtime-entity-updated", onRealtime);
+    };
+  }, [hasToken, authUser?._id, authUser?.id, refetchNotifications]);
+
+  React.useEffect(() => {
+    if (hasToken && openMenu === "notifications") refetchNotifications();
+  }, [hasToken, openMenu, refetchNotifications]);
+
+  React.useEffect(() => {
+    if (hasToken && authUser) upsertSavedAccount(authUser);
+    const onSync = () => setSavedTick((t) => t + 1);
+    window.addEventListener("auth-user-changed", onSync);
+    window.addEventListener("storage", onSync);
+    return () => {
+      window.removeEventListener("auth-user-changed", onSync);
+      window.removeEventListener("storage", onSync);
+    };
+  }, [hasToken, authUser]);
+
+  const profile = React.useMemo(() => buildProfileSummary(authUser, resolveImagePath), [authUser]);
+
+  const closeMenu = React.useCallback(() => setOpenMenu(null), []);
+  const toggleMenu = React.useCallback((menu) => setOpenMenu((prev) => (prev === menu ? null : menu)), []);
+  const handleCloseAuthModal = React.useCallback(() => setAuthModalMode(null), []);
+
+  const addDismissedIds = React.useCallback(
+    (nextIds) => {
+      const list = (Array.isArray(nextIds) ? nextIds : [nextIds]).filter(Boolean);
+      if (!list.length) return;
+      setDismissedState((prev) => ({
+        userKey,
+        ids: Array.from(new Set([...(prev.userKey === userKey ? prev.ids : []), ...list])),
+      }));
+    },
+    [userKey],
+  );
+
+  const removeDismissedIds = React.useCallback(
+    (dropIds) => {
+      const dropSet = new Set(Array.isArray(dropIds) ? dropIds : [dropIds]);
+      setDismissedState((prev) => ({
+        userKey,
+        ids: (prev.userKey === userKey ? prev.ids : []).filter((x) => !dropSet.has(x)),
+      }));
+    },
+    [userKey],
+  );
+
+  const markRead = React.useCallback(
+    (id) => {
+      if (!id) return;
+      addDismissedIds(id);
+      markNotificationRead(id).catch(() => removeDismissedIds(id));
+    },
+    [addDismissedIds, removeDismissedIds, markNotificationRead],
+  );
+
+  const clearAll = React.useCallback(() => {
+    const ids = rawNotifs.map(getNotifId).filter(Boolean);
+    addDismissedIds(ids);
+    clearAllNotifications().catch(() => removeDismissedIds(ids));
+  }, [addDismissedIds, removeDismissedIds, clearAllNotifications, rawNotifs]);
+
+  const handleNotifAction = React.useCallback(
+    async (id, action) => {
+      setBusyId(id);
+      try {
+        await respondNotificationAction({ id, action }).unwrap();
+        addDismissedIds(id);
+        window.dispatchEvent(new CustomEvent("notification-action-completed"));
+        showToast(`Request ${action === "accept" ? "accepted" : "declined"}`, "success");
+      } catch (err) {
+        showToast(err?.data?.message || "Action failed", "error");
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [addDismissedIds, respondNotificationAction],
+  );
+
+  const applyAccountSwitch = React.useCallback(
+    (nextUser, msg, type = "info") => {
+      dispatch(apiSlice.util.resetApiState());
+      dispatch(setAuthUser(nextUser));
+      setSavedTick((t) => t + 1);
+      closeMenu();
+      showToast(msg, type);
+    },
+    [dispatch, closeMenu],
+  );
+
+  const handleLogout = React.useCallback(() => {
+    const { switchedTo } = signOutCurrentAccount();
+    applyAccountSwitch(
+      switchedTo,
+      switchedTo ? `Signed out. Switched to ${switchedTo.fullname || switchedTo.name || "next account"}.` : "You have been logged out.",
+    );
+  }, [applyAccountSwitch]);
+
+  const handleSignOutAll = React.useCallback(() => {
+    signOutAllAccounts();
+    applyAccountSwitch(null, "Signed out of all accounts.");
+  }, [applyAccountSwitch]);
+
+  const handleSelectAccount = React.useCallback(
+    (account) => {
+      if (!account || account.active) return;
+      const nextUser = switchAccountSession(account.id);
+      if (!nextUser) {
+        showToast("Please sign in again to switch to this account.", "info");
+        closeMenu();
+        setAuthModalMode("login");
+        return;
+      }
+      applyAccountSwitch(nextUser, `Switched to ${account.name}`, "success");
+    },
+    [applyAccountSwitch, closeMenu],
+  );
+
+  const accountSwitcherList = React.useMemo(() => {
+    void savedTick;
+    return buildAccountSwitcherList(isClient ? getSavedAccounts() : [], authUser, userKey, profile, resolveImagePath);
+  }, [savedTick, isClient, authUser, userKey, profile]);
+
+  React.useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+    const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
+    if (!products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (!productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (VENDOR_MOBILE && !users?.length) {
+      getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
+        .then((res) => {
+          const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
+          if (found) setApiVendorUser(found);
+        })
+        .catch(() => { });
+    }
+  }, [getProducts, getProductCategories, products?.length, productCategories?.length, users?.length]);
+
+  const vendorUser = React.useMemo(() => {
+    if (!VENDOR_MOBILE) return null;
+    const refs = (arr) => (Array.isArray(arr) ? arr.flatMap((x) => [x?.vendorBy, x?.VendorBy, x?.createdBy, x?.createdby]).filter((v) => v && typeof v === "object") : []);
+    const candidates = [
+      ...(apiVendorUser ? [apiVendorUser] : []),
+      ...(Array.isArray(users) ? users : []),
+      ...(authUser ? [authUser] : []),
+      ...refs(products),
+      ...refs(productCategories),
+    ];
+    return findVendorByMobile(candidates, VENDOR_MOBILE);
+  }, [apiVendorUser, users, authUser, products, productCategories]);
+
+  const vendorProducts = React.useMemo(
+    () => (Array.isArray(products) ? products.filter((p) => !p?.isDeleted && p?.isActive !== false && matchesVendorRef(p, vendorUser, VENDOR_MOBILE)) : []),
+    [products, vendorUser]
+  );
+
+  const vendorCategories = React.useMemo(
+    () => (Array.isArray(productCategories) ? productCategories.filter((c) => !c?.isDeleted && c?.isActive !== false && matchesVendorRef(c, vendorUser, VENDOR_MOBILE)) : []),
+    [productCategories, vendorUser]
+  );
+
+  const dynamicMegaMenu = React.useMemo(
+    () => buildDynamicMegaMenu(vendorCategories, vendorProducts, resolveImagePath),
+    [vendorCategories, vendorProducts]
+  );
+
+  const categoryMenuItems = React.useMemo(
+    () => [
+      ...vendorCategories.map((cat) => {
+        const label = cat.categoryName || cat.name || cat.title || "";
+        const id = String(cat.id || cat._id || "");
+        return {
+          label,
+          href: `/product?category=${encodeURIComponent(label)}`,
+          hasMegaMenu: true,
+          megaMenuKey: cat.megaMenuKey || cat.slug || id || label.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+          badge: cat.badge || null,
+        };
+      }),
+      ...(header.bottomBar?.menu || []).filter((item) => item && !item.isDeleted && item.isActive !== false),
+    ],
+    [vendorCategories]
+  );
+
+  const vendorCfg = React.useMemo(() => parseVendorConfig(vendorUser?.config), [vendorUser?.config]);
+  const isStickyConfig = Boolean(vendorCfg.Header_Fixed ?? vendorCfg.HeaderSticky ?? true);
+  const showTopBar = Boolean(vendorCfg.Header_Top ?? vendorCfg.HeaderTopBar ?? false);
+  const showBottomBar = (vendorCfg.Header_Bottom ?? vendorCfg.HeaderBottomBar) !== false;
 
   React.useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
@@ -908,10 +1188,7 @@ const Header = () => {
         : null;
 
     setActiveMegaMenu(targetMegaKey);
-    if (targetMegaKey && dynamicMegaMenu?.[targetMegaKey]?.categories?.[0]?.id) {
-      setActiveCategoryTab(dynamicMegaMenu[targetMegaKey].categories[0].id);
-    }
-  }, []);
+  }, [dynamicMegaMenu]);
 
   const handleNavMouseLeave = React.useCallback(() => {
     megaMenuTimerRef.current = setTimeout(() => {
@@ -932,23 +1209,17 @@ const Header = () => {
   }, []);
 
   const isMegaOpen = Boolean(activeMegaMenu);
-  const isHeaderWhite = isScrolled || isMobileOpen || isMegaOpen;
+  const isHeaderWhite = isScrolled || isMobileOpen || isMegaOpen || ["/profile", "/profie"].includes(location.pathname);
   const headerBg = isHeaderWhite ? "var(--white)" : "transparent";
   const headerBorder = isHeaderWhite ? "1px solid var(--white)" : "1px solid rgba(255, 255, 255, 0.1)";
 
-  const handleCloseMobile = React.useCallback(() => setIsMobileOpen(false), []);
-  const handleOpenCart = React.useCallback(() => setIsCartOpen(true), [setIsCartOpen]);
-  const handleCloseCart = React.useCallback(() => setIsCartOpen(false), [setIsCartOpen]);
-  const handleOpenEnquiryModal = React.useCallback(() => setIsEnquiryModalOpen(true), []);
-  const handleCloseEnquiryModal = React.useCallback(() => setIsEnquiryModalOpen(false), []);
+  const primaryLogo = pickUrl(vendorUser?.image);
+  const alternateLogo = pickUrl(vendorUser?.alternatelogo);
+  const activeLogo = !isStickyConfig || isHeaderWhite ? (primaryLogo || alternateLogo) : (alternateLogo || primaryLogo);
+  const logoSrc = activeLogo ? resolveImagePath(activeLogo) : "";
+  const logoAlt = vendorUser?.fullname || vendorUser?.name || "Jubilant Metal And Alloys";
 
-  const handleSetQuantity = React.useCallback(
-    (id, value) => {
-      const setQty = setExactQuantity || updateQuantity;
-      if (typeof setQty === "function") setQty(id, value);
-    },
-    [setExactQuantity, updateQuantity]
-  );
+  const handleCloseMobile = React.useCallback(() => setIsMobileOpen(false), []);
 
   return (
     <Container
@@ -966,76 +1237,119 @@ const Header = () => {
       }}
     >
       <div className="w-full relative">
-        <HeaderTopBar />
+        <HeaderTopBar show={showTopBar} vendorUser={vendorUser} />
 
         <Container>
           <div className="flex items-center w-full" style={{ height: "64px" }}>
-            <HeaderLogo isHeaderWhite={isHeaderWhite} onCloseMobile={handleCloseMobile} />
+            <HeaderLogo
+              logoSrc={logoSrc}
+              logoAlt={logoAlt}
+              isStickyConfig={isStickyConfig}
+              isHeaderWhite={isHeaderWhite}
+              onCloseMobile={handleCloseMobile}
+            />
 
             <HeaderNavigation
               pathname={location.pathname}
               hoveredNav={hoveredNav}
               activeMegaMenu={activeMegaMenu}
+              isStickyConfig={isStickyConfig}
               isHeaderWhite={isHeaderWhite}
               onNavMouseEnter={handleNavMouseEnter}
               onNavMouseLeave={handleNavMouseLeave}
             />
 
             <HeaderActions
+              isStickyConfig={isStickyConfig}
               isHeaderWhite={isHeaderWhite}
               isMobileOpen={isMobileOpen}
               setIsMobileOpen={setIsMobileOpen}
               onNavigate={navigate}
-              cartQty={cartQty}
-              onOpenCart={handleOpenCart}
+              hasToken={hasToken}
+              profile={profile}
+              openMenu={openMenu}
+              toggleMenu={toggleMenu}
+              closeMenu={closeMenu}
+              notifTriggerRef={notifTriggerRef}
+              profileTriggerRef={profileTriggerRef}
+              unreadCount={unreadCount}
+              hasNotifications={hasNotifications}
+              notifications={notifications}
+              isAdmin={isAdmin}
+              busyId={busyId}
+              markRead={markRead}
+              clearAll={clearAll}
+              handleNotifAction={handleNotifAction}
+              accountSwitcherList={accountSwitcherList}
+              handleSelectAccount={handleSelectAccount}
+              handleLogout={handleLogout}
+              handleSignOutAll={handleSignOutAll}
+              onOpenAuth={setAuthModalMode}
             />
           </div>
         </Container>
 
         <HeaderBottomBar
+          show={showBottomBar}
+          categoryMenuItems={categoryMenuItems}
           pathname={location.pathname}
           hoveredNav={hoveredNav}
           activeMegaMenu={activeMegaMenu}
+          isStickyConfig={isStickyConfig}
           isHeaderWhite={isHeaderWhite}
           onNavMouseEnter={handleNavMouseEnter}
           onNavMouseLeave={handleNavMouseLeave}
         />
 
         <MegaMenu
+          dynamicMegaMenu={dynamicMegaMenu}
           activeMegaMenu={activeMegaMenu}
-          activeCategoryTab={activeCategoryTab}
-          setActiveCategoryTab={setActiveCategoryTab}
           onClose={() => setActiveMegaMenu(null)}
           onMouseEnter={handleMegaMenuMouseEnter}
           onMouseLeave={handleMegaMenuMouseLeave}
         />
 
         <MobileMenu
+          categoryMenuItems={categoryMenuItems}
+          dynamicMegaMenu={dynamicMegaMenu}
           isMobileOpen={isMobileOpen}
           pathname={location.pathname}
           onClose={handleCloseMobile}
           onNavigate={navigate}
         />
 
-        <CartSidebar
-          cartItems={cartItems}
-          cartQty={cartQty}
-          subtotal={subtotal}
-          isCartOpen={isCartOpen}
-          onCloseCart={handleCloseCart}
-          onOpenEnquiryModal={handleOpenEnquiryModal}
-          onRemove={removeFromCart}
-          onSetQuantity={handleSetQuantity}
-          onNavigate={navigate}
-        />
+        <Cart />
 
-        <EnquiryModal
-          isOpen={isEnquiryModalOpen}
-          onClose={handleCloseEnquiryModal}
-          cartItems={cartItems}
-          onSetQuantity={handleSetQuantity}
-          onRemove={removeFromCart}
-        />
+        <Modal
+          isOpen={Boolean(authModalMode)}
+          onClose={handleCloseAuthModal}
+          title={AUTH_TITLES[authModalMode] || "Account"}
+          size="sm"
+          footer={null}
+        >
+          {authModalMode === "login" && (
+            <Login
+              isModal
+              onClose={handleCloseAuthModal}
+              onSwitchView={setAuthModalMode}
+              onSuccess={handleCloseAuthModal}
+            />
+          )}
+          {authModalMode === "register" && (
+            <Register
+              isModal
+              onClose={handleCloseAuthModal}
+              onSwitchView={setAuthModalMode}
+            />
+          )}
+          {authModalMode === "forgot" && (
+            <ForgotPassword
+              isModal
+              onClose={handleCloseAuthModal}
+              onSwitchView={setAuthModalMode}
+            />
+          )}
+        </Modal>
       </div>
     </Container>
   );

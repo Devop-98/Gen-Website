@@ -84,8 +84,10 @@ export const {
   clearCart: clearCartAction,
 } = cartSlice.actions;
 
+const EMPTY_CART_ITEMS = [];
+
 // Selectors
-export const selectCartItems = (state) => state.cart?.cartItems || [];
+export const selectCartItems = (state) => state.cart?.cartItems || EMPTY_CART_ITEMS;
 export const selectIsCartOpen = (state) => Boolean(state.cart?.isCartOpen);
 export const selectCartQty = (state) =>
   (state.cart?.cartItems || []).reduce(

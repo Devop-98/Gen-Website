@@ -558,3 +558,353 @@ export const getCachedRoles = () => {
   }
   return [];
 };
+
+const SAVED_ACCOUNTS_KEY = "savedAccounts";
+
+export const getAccountId = (user) =>
+  String(user?._id?.$oid || user?._id || user?.id || user?.mobile || user?.email || "").trim();
+
+export const getSavedAccounts = () => {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return [];
+    const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeSavedAccounts = (list) => {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(list));
+    }
+  } catch {
+    /* ignore */
+  }
+};
+
+export const upsertSavedAccount = (user, tokenOverride) => {
+  const id = getAccountId(user);
+  if (!id || typeof window === "undefined" || !window.localStorage) return;
+  const token = tokenOverride || localStorage.getItem("token") || "";
+  const entry = {
+    ...user,
+    id,
+    fullname: user.fullname || user.name || "Customer",
+    name: user.fullname || user.name || "Customer",
+    email: user.email || "",
+    mobile: user.mobile || "",
+    image: user.image || user.avatar || "",
+    verified: Boolean(user.isOtpVerified ?? user.verified),
+    ...(token ? { token } : {}),
+  };
+  const next = [entry, ...getSavedAccounts().filter((acc) => getAccountId(acc) !== id)];
+  writeSavedAccounts(next);
+  window.dispatchEvent(new Event("auth-user-changed"));
+};
+
+export const switchAccountSession = (accountId) => {
+  if (typeof window === "undefined" || !window.localStorage) return null;
+  const target = getSavedAccounts().find((acc) => getAccountId(acc) === String(accountId));
+  if (!target || !target.token) return null;
+  localStorage.setItem("token", target.token);
+  setCurrentUser(target);
+  window.dispatchEvent(new Event("auth-user-changed"));
+  return target;
+};
+
+export const signOutCurrentAccount = () => {
+  const currentId = getAccountId(getCurrentUser());
+  const remaining = getSavedAccounts().filter((acc) => getAccountId(acc) !== currentId);
+  writeSavedAccounts(remaining);
+  const next = remaining.find((acc) => Boolean(acc.token)) || null;
+  if (typeof window !== "undefined" && window.localStorage) {
+    if (next) {
+      localStorage.setItem("token", next.token);
+      setCurrentUser(next);
+    } else {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      localStorage.removeItem("appState");
+    }
+    window.dispatchEvent(new Event("auth-user-changed"));
+  }
+  return { switchedTo: next };
+};
+
+export const signOutAllAccounts = () => {
+  if (typeof window === "undefined" || !window.localStorage) return;
+  localStorage.removeItem(SAVED_ACCOUNTS_KEY);
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  localStorage.removeItem("appState");
+  window.dispatchEvent(new Event("auth-user-changed"));
+};
+
+export const fileToBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    if (!file || typeof FileReader === "undefined") return resolve("");
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+
+const SOCIAL_KEYS = ["website", "gst", "instagram", "whatsapp", "facebook", "youtube", "linkedin", "twitter"];
+
+const toExternalHref = (prefix, val) => {
+  const s = String(val || "").trim();
+  if (!s) return "#";
+  if (/^https?:\/\//i.test(s)) return s;
+  return `${prefix}${s.replace(/^[@/]+/, "")}`;
+};
+
+export const SOCIAL_HANDLES_CONFIG = [
+  { key: "instagram", label: "Instagram", icon: "Instagram", bgClass: "bg-primary", getHref: (v) => toExternalHref("https://instagram.com/", v) },
+  {
+    key: "whatsapp",
+    label: "WhatsApp",
+    icon: "WhatsApp",
+    bgClass: "bg-success",
+    getHref: (v) => {
+      const s = String(v || "").trim();
+      if (/^https?:\/\//i.test(s)) return s;
+      const digits = s.replace(/\D/g, "");
+      return digits.length >= 10 ? `https://wa.me/${digits}` : toExternalHref("https://", s);
+    },
+  },
+  { key: "facebook", label: "Facebook", icon: "FacebookCircle", bgClass: "bg-info", getHref: (v) => toExternalHref("https://facebook.com/", v) },
+  { key: "youtube", label: "YouTube", icon: "YouTube", bgClass: "bg-danger", getHref: (v) => toExternalHref("https://youtube.com/", v) },
+  { key: "linkedin", label: "LinkedIn", icon: "LinkedIn", bgClass: "bg-info", getHref: (v) => toExternalHref("https://linkedin.com/in/", v) },
+  { key: "twitter", label: "Twitter / X", icon: "Twitter", bgClass: "bg-dark", getHref: (v) => toExternalHref("https://x.com/", v) },
+];
+
+export const parseSocialArray = (social = []) => {
+  const out = Object.fromEntries(SOCIAL_KEYS.map((k) => [k, ""]));
+  if (social && !Array.isArray(social) && typeof social === "object") {
+    SOCIAL_KEYS.forEach((k) => {
+      if (social[k]) out[k] = String(social[k]);
+    });
+    return out;
+  }
+  (Array.isArray(social) ? social : []).forEach((item) => {
+    if (typeof item === "string") {
+      const idx = item.indexOf(":");
+      if (idx > 0) {
+        const key = item.slice(0, idx).trim().toLowerCase();
+        if (key in out) out[key] = item.slice(idx + 1).trim();
+      }
+    } else if (item && typeof item === "object") {
+      const key = String(item.name || item.platform || item.type || item.key || "").trim().toLowerCase();
+      const val = item.url ?? item.value ?? item.handle ?? "";
+      if (key in out && val) out[key] = String(val);
+    }
+  });
+  return out;
+};
+
+export const formatSocialArray = (obj = {}) =>
+  SOCIAL_KEYS.reduce((acc, key) => {
+    const val = String(obj?.[key] || "").trim();
+    if (val) acc.push({ name: key, url: val });
+    return acc;
+  }, []);
+
+export const getInitials = (name = "C") => {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1
+    ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+    : String(name).slice(0, 2).toUpperCase() || "C";
+};
+
+export const digits = (v) => String(v || "").replace(/\D/g, "");
+
+export const isPhoneMatch = (a, b) => {
+  const x = digits(a);
+  const y = digits(b);
+  return Boolean(x && y && (x === y || x.slice(-10) === y.slice(-10)));
+};
+
+export const isVendorUser = (u) =>
+  String(u?.role || u?.rolename || u?.roleName || u?.roleId?.rolename || u?.roleId?.name || "")
+    .trim()
+    .toLowerCase() === "vendor";
+
+export const findVendorByMobile = (list = [], vendorMobile) => {
+  const active = list.filter((u) => u && !u.isDeleted && u.isActive !== false && isPhoneMatch(u.mobile || u.phone, vendorMobile));
+  return active.find(isVendorUser) || active[0] || null;
+};
+
+export const pickUrl = (v) => {
+  const item = Array.isArray(v) ? v[0] : v;
+  if (typeof item === "string") return item.trim();
+  if (item && typeof item === "object") {
+    return String(item.url || item.src || item.path || item.secure_url || item.preview || "").trim();
+  }
+  return "";
+};
+
+export const parseVendorConfig = (cfg) =>
+  Array.isArray(cfg)
+    ? cfg.reduce((acc, c) => (c?.name ? { ...acc, [c.name]: c.value } : acc), {})
+    : cfg && typeof cfg === "object"
+      ? cfg
+      : {};
+
+export const unwrapUserList = (res) => {
+  const top = res?.data !== undefined && !Array.isArray(res) ? res.data : res;
+  if (Array.isArray(top)) return top;
+  if (!top || typeof top !== "object") return [];
+  for (const key of ["users", "data", "items", "results", "docs", "records", "list"]) {
+    if (Array.isArray(top[key])) return top[key];
+    if (top[key] && typeof top[key] === "object" && (top[key]._id || top[key].mobile)) return [top[key]];
+  }
+  if (top.user && typeof top.user === "object") return [top.user];
+  return top._id || top.id || top.mobile ? [top] : [];
+};
+
+export const matchesVendorRef = (item, vendorUser, vendorMobile) => {
+  if (!vendorMobile) return true;
+  const refs = [item?.vendorBy, item?.VendorBy, item?.createdBy, item?.createdby].filter(Boolean);
+  if (!refs.length) return true;
+  const vIds = [vendorUser?._id, vendorUser?.id].filter(Boolean).map(String);
+  return refs.some((r) =>
+    typeof r === "string"
+      ? vIds.includes(r) || isPhoneMatch(r, vendorMobile)
+      : ((r?._id || r?.id) && vIds.includes(String(r._id || r.id))) || isPhoneMatch(r?.mobile || r?.phone, vendorMobile)
+  );
+};
+
+export const formatVendorAddress = (addr) => {
+  if (!addr) return "";
+  if (typeof addr === "string") return addr;
+  if (Array.isArray(addr)) return formatVendorAddress(addr.find(Boolean));
+  return typeof addr === "object"
+    ? [addr.street || addr.line1, addr.city, addr.state, addr.pincode].filter(Boolean).join(", ")
+    : "";
+};
+
+export const buildProfileSummary = (user, resolveImg = (v) => v) => {
+  const name = (user?.fullname || user?.name || "Customer").trim();
+  const rawHandle =
+    user?.username ||
+    (user?.email && String(user.email).includes("@") ? String(user.email).split("@")[0] : "") ||
+    user?.rolename ||
+    user?.role ||
+    "";
+  return {
+    name,
+    initials: getInitials(name),
+    subtext: user?.mobile || user?.email || "",
+    email: user?.email || "",
+    handle: rawHandle ? `@${String(rawHandle).replace(/^@/, "").toLowerCase()}` : "",
+    image: resolveImg(user?.image || user?.avatar || user?.profileImage || ""),
+  };
+};
+
+export const buildAccountSwitcherList = (savedAccounts = [], currentUser, userKey, profile, resolveImg = (v) => v) => {
+  const hasCurrent = Boolean(userKey && savedAccounts.some((acc) => String(acc.id) === userKey));
+  const fallback = currentUser
+    ? [
+        {
+          id: userKey || "current",
+          name: profile?.name,
+          subtext: currentUser?.email || currentUser?.mobile || profile?.subtext,
+          image: currentUser?.image || currentUser?.avatar || currentUser?.profileImage || "",
+          verified: Boolean(currentUser?.isOtpVerified ?? currentUser?.verified),
+        },
+      ]
+    : [];
+  const entries = hasCurrent ? savedAccounts : [...fallback, ...savedAccounts];
+  return entries.map((acc) => {
+    const name = acc.fullname || acc.name || "Customer";
+    return {
+      id: acc.id,
+      name,
+      initials: getInitials(name),
+      subtext: acc.email || acc.mobile || acc.subtext || "",
+      image: resolveImg(acc.image || acc.avatar || ""),
+      verified: Boolean(acc.verified),
+      active: Boolean(userKey && String(acc.id) === userKey) || (!userKey && entries.length === 1),
+    };
+  });
+};
+
+export const buildDynamicMegaMenu = (categoriesList = [], productsList = [], resolveImg = (v) => v) => {
+  const menu = {};
+  const realProducts = (productsList || []).filter((p) => !p.isBanner && !p.isDeleted && p.isActive !== false);
+
+  const formatMegaProduct = (p) => {
+    const name = p.productName || p.name || p.title || "";
+    const id = String(p.id || p._id || name.toLowerCase().replace(/[^a-z0-9]/g, "-"));
+    return {
+      title: name,
+      name,
+      image: resolveImg(p.image),
+      href: `/product/${id}`,
+      badge: p.badge?.text,
+      price: p.priceFormatted || (p.rawPrice ? `₹${p.rawPrice}` : p.price && p.price !== "-" ? p.price : null),
+    };
+  };
+
+  (categoriesList || [])
+    .filter((cat) => cat && !cat.isDeleted && cat.isActive !== false)
+    .forEach((cat) => {
+    const catName = cat.categoryName || cat.name || cat.title || "";
+    const catId = String(cat.id || cat._id || "");
+    const key = cat.megaMenuKey || cat.slug || catId || catName.toLowerCase().replace(/[^a-z0-9]/g, "-");
+    const catProducts = realProducts.filter(
+      (p) =>
+        String(p.categoryId?._id || p.categoryId || "") === catId ||
+        String(p.category || p.categoryName || "").toLowerCase() === catName.toLowerCase() ||
+        p.megaMenuKey === key
+    );
+
+    const subCatMap = new Map();
+    (cat.subCategories || [])
+      .filter((sub) => typeof sub === "string" || (sub && !sub.isDeleted && sub.isActive !== false))
+      .slice(0, 4)
+      .forEach((sub) => {
+      const subId = typeof sub === "string" ? sub.toLowerCase().replace(/[^a-z0-9]/g, "-") : String(sub.id || sub._id);
+      const subName = typeof sub === "string" ? sub : (sub.name || sub.categoryName || sub.title);
+      subCatMap.set(subId, { id: subId, name: subName, badge: null, items: [] });
+    });
+
+    catProducts.forEach((p) => {
+      const pSubId = String(p.subCategoryId || "").toLowerCase();
+      const pSubName = String(p.subCategory || "").toLowerCase();
+      const pName = String(p.productName || p.name || p.title || "").toLowerCase();
+
+      let targetSubId = [...subCatMap.entries()].find(([, sub]) => {
+        const s = sub.name.toLowerCase();
+        return pSubId === s || pSubName === s || pSubName.includes(s) || s.includes(pSubName) || pName.includes(s);
+      })?.[0];
+
+      if (!targetSubId && subCatMap.size < 4) {
+        targetSubId = p.subCategoryId || (p.subCategory ? p.subCategory.toLowerCase().replace(/[^a-z0-9]/g, "-") : `sub-${subCatMap.size + 1}`);
+        subCatMap.set(targetSubId, {
+          id: targetSubId,
+          name: p.subCategory || p.productName || p.name,
+          badge: p.badge?.text || null,
+          items: [],
+        });
+      }
+
+      const subObj = targetSubId && subCatMap.get(targetSubId);
+      if (subObj && subObj.items.length < 4) subObj.items.push(formatMegaProduct(p));
+    });
+
+    menu[key] = {
+      id: catId,
+      name: catName,
+      categories: Array.from(subCatMap.values()).slice(0, 4).map((sub) => ({
+        ...sub,
+        items: sub.items.length ? sub.items.slice(0, 4) : catProducts.slice(0, 4).map(formatMegaProduct),
+      })),
+    };
+  });
+
+  return menu;
+};

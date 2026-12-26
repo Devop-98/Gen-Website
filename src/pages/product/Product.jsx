@@ -1,15 +1,28 @@
-import React from "react";
-import Container from "../../components/common/Container";
+import React, { lazy, Suspense, memo } from 'react';
+
+import Container from '../../components/common/Container';
+import Banner from '../../components/layout/generic/Banner';
+import SEO from '../../seo';
+
+const FilterSection = lazy(() => import('./sections/FilterSection'));
+
+const BREADCRUMBS = [
+  { label: 'Home', path: '/' },
+  { label: 'Products', path: '/product' },
+];
 
 const Product = () => (
-  <Container>
-    <div className="py-40 w-full">
-      <h1 className="title-text font-600 text-dark">Products Catalog</h1>
-      <p className="para-text text-gray mt-12">
-        Explore industrial PVC strip curtains, polar freezer rolls, ribbed heavy-duty strips, and mounting brackets.
-      </p>
-    </div>
-  </Container>
+  <>
+    <SEO page="product" breadcrumbs={BREADCRUMBS} />
+    <Banner title="Products Collection" desc="Products" breadcrumbs={BREADCRUMBS} />
+    <Suspense fallback={<div className="w-full" style={{ minHeight: '600px' }} />}>
+      <Container>
+        <div>
+          <FilterSection showSpecify />
+        </div>
+      </Container>
+    </Suspense>
+  </>
 );
 
-export default Product;
+export default memo(Product);

@@ -1,87 +1,66 @@
-import React, { useCallback, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 
-import AuthLayout from "../../components/layout/sections/AuthLayout";
+import AuthLayout, { AUTH_FORM_PROPS, AuthLink, getAuthError } from "../../components/layout/sections/AuthLayout";
 import FormBuilder from "../../components/forms/FormBuilder";
-import { useAuth } from "../../feature/authSlice";
-import { showToast } from "../../utils";
+import { useAuth } from "../../feature";
+import { showToast, upsertSavedAccount } from "../../utils";
 
 const LOGIN_FIELDS = [
-  {
-    name: "mobile",
-    label: "Mobile Number",
-    type: "tel",
-    icon: "Phone",
-    iconPosition: "left",
-    placeholder: "Enter 10-digit mobile number",
-    validation: { required: true, mobile: true },
-  },
-  {
-    name: "password",
-    label: "Password",
-    type: "password",
-    icon: "Lock",
-    iconPosition: "left",
-    placeholder: "Password",
-    validation: { required: true, minLength: 6 },
-  },
+  { name: "mobile", label: "Mobile Number", type: "tel", validation: { required: true, mobile: true } },
+  { name: "password", label: "Password", type: "password", validation: { required: true, minLength: 6 } },
 ];
 
-const Login = () => {
+const isCustomerUser = (u) =>
+  String(u?.role || u?.rolename || u?.roleId?.rolename || u?.roleId?.name || "").trim().toLowerCase() === "customer";
+
+const Login = ({ isModal = false, onClose, onSwitchView, onSuccess }) => {
   const navigate = useNavigate();
-  const { login, loading } = useAuth();
+  const { login, logout, loading } = useAuth();
+  const switchTo = useCallback((view) => (onSwitchView ? onSwitchView(view) : navigate("/")), [onSwitchView, navigate]);
 
   const handleSubmit = useCallback(
-    async (data) => {
+    async ({ mobile, password }) => {
       try {
-        await login({
-          mobile: (data.mobile || "").trim(),
-          password: data.password || "",
-        }).unwrap();
+        const res = await login({ mobile: (mobile || "").trim(), password: password || "" }).unwrap();
+        if (!isCustomerUser(res?.user)) {
+          await logout();
+          return showToast("Only customer accounts can sign in here.", "danger");
+        }
+        upsertSavedAccount(res.user, res.token);
         showToast("Logged in successfully!", "success");
-        navigate("/dashboard");
+        if (onSuccess) onSuccess(res.user);
+        else if (onClose) onClose();
+        else navigate("/");
       } catch (err) {
-        showToast(typeof err === "string" ? err : err?.message || "Invalid credentials", "danger");
+        showToast(getAuthError(err, "Invalid credentials"), "danger");
       }
     },
-    [login, navigate],
-  );
-
-  const subtitle = useMemo(
-    () => (
-      <>
-        Don&apos;t have an account?{" "}
-        <Link to="/register" className="text-dark font-600" style={{ textDecoration: "underline" }}>
-          Create a new account now.
-        </Link>
-        <br />
-        It&apos;s FREE! Takes less than a minute.
-      </>
-    ),
-    [],
-  );
-
-  const footer = useMemo(
-    () => (
-      <p className="text-center font-400 small-text text-gray capitalize">
-        Forget password{" "}
-        <Link to="/forgot-password" className="text-dark">
-          Click here
-        </Link>
-      </p>
-    ),
-    [],
+    [login, logout, onSuccess, onClose, navigate],
   );
 
   return (
-    <AuthLayout title="Welcome Back!" subtitle={subtitle} footer={footer}>
+    <AuthLayout
+      isModal={isModal}
+      title="Welcome Back!"
+      subtitle={
+        <>
+          Don&apos;t have an account?{" "}
+          <AuthLink onClick={() => switchTo("register")}>Create a new account now.</AuthLink>
+          <br />
+          It&apos;s FREE! Takes less than a minute.
+        </>
+      }
+      footer={
+        <p className="text-center font-400 small-text text-gray capitalize">
+          Forget password <AuthLink className="text-dark" onClick={() => switchTo("forgot")}>Click here</AuthLink>
+        </p>
+      }
+    >
       <FormBuilder
+        {...AUTH_FORM_PROPS}
         fields={LOGIN_FIELDS}
-        version="v1"
-        submitType="json"
         submitText={loading ? "Signing in..." : "Login Now"}
-        buttonVersion="v3"
-        buttonBg="#11181b"
         isSubmitting={loading}
         onSubmit={handleSubmit}
       />

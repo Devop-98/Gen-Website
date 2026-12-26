@@ -24,15 +24,13 @@
     {
       "href": "/connect",
       "label": "Connect Us"
+    },
+    {
+      "href": "/product",
+      "label": "Collection"
     }
   ],
   "bottomBar": {
-    "menu": [
-      {
-        "href": "/product",
-        "label": "Collection",
-        "hasMegaMenu": false
-      }
-    ]
+    "menu": []
   }
 }

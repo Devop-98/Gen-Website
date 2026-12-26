@@ -17,9 +17,6 @@ import {
     setCurrentUser,
     resolveImagePath,
     fileToBase64,
-    parseSocialArray,
-    formatSocialArray,
-    SOCIAL_HANDLES_CONFIG,
     showToast,
 } from "../../utils";
 import { useRoles } from "../../feature/roleSlice";
@@ -29,7 +26,6 @@ import { useAuth, setAuthUser } from "../../feature/authSlice";
 const PROFILE_TABS = [
     { id: "account", title: "Account Information", subtitle: "Change your information", icon: "Users" },
     { id: "address", title: "Address", subtitle: "Change your Address", icon: "MapPin" },
-    { id: "social", title: "Social Media", subtitle: "Change your Media", icon: "Globe" },
     { id: "password", title: "Password", subtitle: "Change your Password", icon: "Lock" },
 ];
 
@@ -46,17 +42,6 @@ const ADDRESS_FIELD_DEFS = [
     ["city", "City", "Building", "City", { validation: { required: true } }],
     ["state", "State / Region", "Map", "State", { validation: { required: true } }],
     ["pincode", "Pincode", "MapPin", "e.g. 400001"],
-];
-
-const SOCIAL_FIELD_DEFS = [
-    ["website", "Website URL", "Globe", "e.g. ashmitavinyls.com"],
-    ["gst", "GST Number", "Receipt", "e.g. 27AAAAA0000A1Z5"],
-    ["instagram", "Instagram Profile / Handle", "Instagram", "e.g. ashmitaenterprises.co.in"],
-    ["whatsapp", "WhatsApp Number / Link", "WhatsApp", "e.g. +91 9876543210 or ashmitaenterprises.co.in"],
-    ["facebook", "Facebook Profile / Page", "FacebookCircle", "e.g. ashmitaenterprises.co.in"],
-    ["youtube", "YouTube Channel / Handle", "YouTube", "e.g. ashmitaenterprises.co.in"],
-    ["linkedin", "LinkedIn Profile / URL", "LinkedIn", "e.g. linkedin.com/company/ashmita"],
-    ["twitter", "Twitter / X Profile", "Twitter", "e.g. @ashmitavinyls"],
 ];
 
 const toFields = (defs, values = {}) =>
@@ -161,22 +146,6 @@ const normalizeAddressList = (addr) => {
     }
     const cleaned = list.map((a) => (typeof a === "string" ? a : String(a || "")).trim()).filter(Boolean);
     return cleaned.length > 0 ? cleaned : [""];
-};
-
-const normalizeSocialList = (social) => {
-    if (Array.isArray(social)) return social;
-    if (typeof social === "string" && social.trim()) {
-        try {
-            const parsed = JSON.parse(social);
-            return Array.isArray(parsed) ? parsed : [];
-        } catch {
-            return [];
-        }
-    }
-    if (social && typeof social === "object") {
-        return Object.entries(social).map(([k, v]) => ({ [k]: v }));
-    }
-    return [];
 };
 
 const SectionHeader = ({ title, subtitle, action }) => (
@@ -411,126 +380,6 @@ const AddressSection = React.memo(({ profile, onUpdateAddress, saving }) => {
 });
 AddressSection.displayName = "AddressSection";
 
-const SocialSection = React.memo(({ profile, onUpdateSocial, saving }) => {
-    const parsedSocial = React.useMemo(() => parseSocialArray(profile.social), [profile.social]);
-    const [formData, setFormData] = React.useState(parsedSocial);
-
-    const activeSocialHandles = React.useMemo(
-        () => SOCIAL_HANDLES_CONFIG.filter((item) => Boolean(String(formData[item.key] || "").trim())),
-        [formData]
-    );
-    const socialFields = React.useMemo(() => toFields(SOCIAL_FIELD_DEFS, parsedSocial), [parsedSocial]);
-
-    const handleFormChange = React.useCallback((name, value, allValues) => {
-        setFormData((prev) => ({ ...prev, ...(allValues || {}), [name]: value }));
-    }, []);
-
-    const handleSubmit = React.useCallback(
-        (values) => onUpdateSocial({ ...formData, ...(values || {}) }),
-        [formData, onUpdateSocial]
-    );
-
-    return (
-        <div>
-            <SectionHeader
-                title="Social Media & Business Links"
-                subtitle="Manage your business website, GST registration, and social media handles."
-            />
-            <div className="mt-8 bg-white p-15 rounded-5">
-                <div className="bg-forth p-20 rounded-5">
-                    <FormBuilder
-                        col="3"
-                        smcol="1"
-                        fields={socialFields}
-                        onChange={handleFormChange}
-                        onSubmit={handleSubmit}
-                        submitType="json"
-                        submitText={saving ? "Updating..." : "Update Social Media"}
-                        buttonBg="primary"
-                        buttonVersion="v2"
-                        isSubmitting={saving}
-                        buttonClassName="flex justify-start mt-20"
-                    />
-                </div>
-
-                <div className="mt-35">
-                    <div>
-                        <h4 className="mid-text uppercase font-600 text-dark">Your Business</h4>
-                        <div className="grid-cols-3 gap-12 py-20">
-                            {formData.website ? (
-                                <a
-                                    href={formData.website.startsWith("http") ? formData.website : `https://${formData.website}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-12 pb-10 bordb"
-                                >
-                                    <div className="icon-lg text-white bg-primary rounded-5">
-                                        <Icon name="Globe" width="22" height="22" stroke="white" />
-                                    </div>
-                                    <div className="w-80">
-                                        <div className="flex items-center gap-6">
-                                            <h6 className="font-600 text-dark headmini-text">{formData.website}</h6>
-                                            <Icon name="ExternalLink" width="14" height="14" stroke="#94a3b8" />
-                                        </div>
-                                        <p className="mini-text text-gray font-400">Website</p>
-                                    </div>
-                                </a>
-                            ) : (
-                                <div className="p-15 text-gray mini-text italic">No website entered yet</div>
-                            )}
-
-                            {formData.gst && (
-                                <div className="flex items-center gap-12 pb-10 bordb">
-                                    <div className="icon-lg text-white bg-primary rounded-5">
-                                        <Icon name="File" width="20" height="20" stroke="white" />
-                                    </div>
-                                    <div className="w-80">
-                                        <h6 className="font-600 text-dark headmini-text">{formData.gst}</h6>
-                                        <p className="mini-text text-gray font-400">GST Registration</p>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div>
-                        <h4 className="mid-text uppercase font-600 text-dark">Social Handles</h4>
-                        {activeSocialHandles.length > 0 ? (
-                            <div className="grid-cols-3 gap-12 py-20">
-                                {activeSocialHandles.map(({ key, label, icon, bgClass, getHref }) => {
-                                    const val = String(formData[key] || "").trim();
-                                    return (
-                                        <a
-                                            key={key}
-                                            href={getHref(val)}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="flex items-center gap-12 pb-10 bordb"
-                                        >
-                                            <div className={`icon-lg text-white ${bgClass} rounded-5`} style={{ flexShrink: 0 }}>
-                                                <Icon name={icon} width="22" height="22" fill="white" />
-                                            </div>
-                                            <div className="w-80">
-                                                <h6 className="font-600 text-dark headmini-text line-clamp1">{val}</h6>
-                                                <p className="mini-text text-gray font-400">{label}</p>
-                                            </div>
-                                        </a>
-                                    );
-                                })}
-                            </div>
-                        ) : (
-                            <div className="py-20 text-gray mini-text">
-                                No social handles added yet. Enter your handles above and click Update Social Media.
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-});
-SocialSection.displayName = "SocialSection";
-
 const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerified, onVerify }) => (
     <div className="rounded-5 p-20 text-white relative overflow-hidden bg-primary">
         <div className="flex items-center gap-12">
@@ -576,7 +425,7 @@ const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerifi
             version="v3"
             bg="white"
             color="primary"
-            className="mt-12 font-500 rounded-full"
+            className="mt-12 font-500"
             onClick={onVerify}
             icon={isIdentityVerified ? "CheckCircle" : "Box"}
             text={isIdentityVerified ? "Identity Verified" : "Not Verified"}
@@ -700,7 +549,7 @@ const Profile = () => {
             mobile: u.mobile || "",
             image: extractImageValue(u),
             address: normalizeAddressList(u.address),
-            social: normalizeSocialList(u.social),
+            social: Array.isArray(u.social) ? u.social : [],
             roleId: u.roleId?._id || u.roleId || matchedRole?._id || "",
             roleName: rawRoleObj?.rolename || matchedRole?.rolename || matchedRole?.name || u.rolename || u.role || "Admin",
             isOtpVerified: Boolean(u.isOtpVerified),
@@ -771,18 +620,14 @@ const Profile = () => {
         return profile.roleName || "Admin";
     }, [roles, profile.roleId, profile.roleName]);
 
-    const parsedSocial = React.useMemo(() => parseSocialArray(profile.social), [profile.social]);
-    const hasGstNumber = Boolean(String(parsedSocial.gst || "").trim());
-
     const completionPercentage = React.useMemo(() => {
         const hasAccount = Boolean(profile.fullname?.trim() && profile.email?.trim() && profile.mobile?.trim() && (profile.image || previewImage));
         const hasAddress = Boolean(profile.address?.some((a) => {
             const parsed = parseAddressString(a);
             return Boolean(parsed.street?.trim() && parsed.city?.trim() && parsed.state?.trim());
         }));
-        const hasAllSocial = Object.values(parsedSocial).every((val) => Boolean(String(val || "").trim()));
-        return (hasAccount ? 40 : 0) + (hasAddress ? 30 : 0) + (hasAllSocial ? 30 : 0);
-    }, [profile.fullname, profile.email, profile.mobile, profile.image, profile.address, previewImage, parsedSocial]);
+        return (hasAccount ? 60 : 0) + (hasAddress ? 40 : 0);
+    }, [profile.fullname, profile.email, profile.mobile, profile.image, profile.address, previewImage]);
 
     const saveProfilePatch = React.useCallback(
         async (patch, successMessage, failMessage, rawFile = null) => {
@@ -964,24 +809,12 @@ const Profile = () => {
         [saveProfilePatch]
     );
 
-    const handleUpdateSocial = React.useCallback(
-        (socialData) =>
-            saveProfilePatch(
-                { social: formatSocialArray(socialData) },
-                "Social media details updated successfully!",
-                "Failed to update social media details"
-            ),
-        [saveProfilePatch]
-    );
-
     const handleVerifyIdentity = React.useCallback(() => {
-        if (hasGstNumber) {
-            showToast("Identity is verified via GST Number!", "success");
-        } else {
-            setActiveTab("social");
-            showToast("Add your GST Number in the Social Media tab to verify your identity.", "warning");
-        }
-    }, [hasGstNumber]);
+        showToast(
+            profile.isOtpVerified ? "Identity is verified!" : "Account verification is pending.",
+            profile.isOtpVerified ? "success" : "warning"
+        );
+    }, [profile.isOtpVerified]);
 
     const accountProfile = React.useMemo(() => ({ ...profile, roleName: resolvedRoleName }), [profile, resolvedRoleName]);
     const resolvedAvatar = React.useMemo(() => resolveImagePath(previewImage || profile.image || ""), [previewImage, profile.image]);
@@ -989,74 +822,68 @@ const Profile = () => {
     if (loading) return <ProfileSkeleton />;
 
     return (
-        <Container version="v0" className="bg-forth" style={{ height: "calc(100vh - 60px)" }}>
-            <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: "none" }} />
+        <Container className="bg-forth">
+            <div className="w-full py-50">
+                <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: "none" }} />
 
-            <div className="flex items-start gap-12 p-12">
-                <div className="grid-cols-1 gap-12 w-25">
-                    <CompleteProfileCard
-                        completionPercentage={completionPercentage}
-                        isIdentityVerified={hasGstNumber}
-                        onVerify={handleVerifyIdentity}
-                    />
+                <div className="flex items-start gap-12 mt-90">
+                    <div className="grid-cols-1 gap-12 w-25">
+                        <CompleteProfileCard
+                            completionPercentage={completionPercentage}
+                            isIdentityVerified={Boolean(profile.isOtpVerified)}
+                            onVerify={handleVerifyIdentity}
+                        />
 
-                    <div className="p-12 bg-white rounded-5 grid-cols-1">
-                        <h5 className="mid-text capitalize font-600 text-dark">Profile INFO</h5>
-                        <p className="mini-text capitalize font-400 text-gray">Manage your personal details.</p>
-                        <div className="bg-forth p-12 rounded-5 mt-8">
-                            {PROFILE_TABS.map((tab) => {
-                                const isActive = activeTab === tab.id;
-                                return (
-                                    <div
-                                        key={tab.id}
-                                        onClick={() => setActiveTab(tab.id)}
-                                        className={`flex items-center justify-between rounded-5 p-15 cursor-pointer ${isActive ? "bg-white" : "bordb"}`}
-                                    >
-                                        <div className="flex items-center gap-10">
-                                            <div className={`icon-lg ${isActive ? "bg-forth" : "bg-forth border-ec"} rounded-5`}>
-                                                <Icon name={tab.icon} width="17" height="17" stroke="currentColor" className="flex" />
+                        <div className="p-12 bg-white rounded-5 grid-cols-1">
+                            <h5 className="mid-text capitalize font-600 text-dark">Profile INFO</h5>
+                            <p className="mini-text capitalize font-400 text-gray">Manage your personal details.</p>
+                            <div className="bg-forth p-12 rounded-5 mt-8">
+                                {PROFILE_TABS.map((tab) => {
+                                    const isActive = activeTab === tab.id;
+                                    return (
+                                        <div
+                                            key={tab.id}
+                                            onClick={() => setActiveTab(tab.id)}
+                                            className={`flex items-center justify-between rounded-5 p-15 cursor-pointer ${isActive ? "bg-white" : "bordb"}`}
+                                        >
+                                            <div className="flex items-center gap-10">
+                                                <div className={`icon-lg ${isActive ? "bg-forth" : "bg-forth border-ec"} rounded-5`}>
+                                                    <Icon name={tab.icon} width="17" height="17" stroke="currentColor" className="flex" />
+                                                </div>
+                                                <div>
+                                                    <h5 className="headmini-text text-dark font-600">{tab.title}</h5>
+                                                    <p className="mini-text text-gray font-400">{tab.subtitle}</p>
+                                                </div>
                                             </div>
-                                            <div>
-                                                <h5 className="headmini-text text-dark font-600">{tab.title}</h5>
-                                                <p className="mini-text text-gray font-400">{tab.subtitle}</p>
-                                            </div>
+                                            <Icon name="ChevronRight" width="20" height="20" stroke="#94a3b8" />
                                         </div>
-                                        <Icon name="ChevronRight" width="20" height="20" stroke="#94a3b8" />
-                                    </div>
-                                );
-                            })}
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div className="w-75">
-                    {activeTab === "account" && (
-                        <AccountSection
-                            profile={accountProfile}
-                            resolvedAvatar={resolvedAvatar}
-                            onDeletePhoto={handleDeletePhoto}
-                            onUpdateAccount={handleUpdateAccount}
-                            saving={saving}
-                            fileInputRef={fileInputRef}
-                        />
-                    )}
-                    {activeTab === "social" && (
-                        <SocialSection
-                            key={JSON.stringify(profile.social || [])}
-                            profile={profile}
-                            onUpdateSocial={handleUpdateSocial}
-                            saving={saving}
-                        />
-                    )}
-                    {activeTab === "password" && <PasswordSection onUpdatePassword={handleUpdatePassword} saving={saving} />}
-                    {activeTab === "address" && (
-                        <AddressSection
-                            key={(profile.address || []).join("|")}
-                            profile={profile}
-                            onUpdateAddress={handleUpdateAddress}
-                            saving={saving}
-                        />
-                    )}
+                    <div className="w-75">
+                        {activeTab === "account" && (
+                            <AccountSection
+                                profile={accountProfile}
+                                resolvedAvatar={resolvedAvatar}
+                                onDeletePhoto={handleDeletePhoto}
+                                onUpdateAccount={handleUpdateAccount}
+                                saving={saving}
+                                fileInputRef={fileInputRef}
+                            />
+                        )}
+                        {activeTab === "password" && <PasswordSection onUpdatePassword={handleUpdatePassword} saving={saving} />}
+                        {activeTab === "address" && (
+                            <AddressSection
+                                key={(profile.address || []).join("|")}
+                                profile={profile}
+                                onUpdateAddress={handleUpdateAddress}
+                                saving={saving}
+                            />
+                        )}
+                    </div>
                 </div>
             </div>
         </Container>

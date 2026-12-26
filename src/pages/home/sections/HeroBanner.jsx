@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Image from '../../../components/common/Image';
+import Container from '../../../components/common/Container';
 import Button from '../../../components/common/Button';
 
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -73,20 +74,24 @@ const HeroSlider = React.memo(({ onNavigate }) => {
             >
                 {SLIDES.map((slide) => (
                     <SwiperSlide key={slide.id}>
-                        <div className="w-full relative overflow-hidden cursor-pointer h-600 sm-h-400" onClick={() => onNavigate(slide.path)}>
-                            <Image src={slide.image} alt={slide.alt} className="w-full h-full object-cover flex filter-b4" loading="eager" />
-                            <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center px-20">
-                                <div className="pt-30 sm-pt-20">
-                                    <p className="text-white font-500 headpara-text uppercase text-center">{slide.tag}</p>
-                                    <h2 className="text-white font-600 large-text uppercase mt-2 text-center">{slide.title}</h2>
-                                    <Button
-                                        text={slide.buttonText}
-                                        version="v1"
-                                        bg="white"
-                                        color="dark"
-                                        className="rounded-30 font-500 mx-auto flex mt-16"
-                                        onClick={(e) => { e?.stopPropagation?.(); onNavigate(slide.path); }}
-                                    />
+                        <div className="w-full relative overflow-hidden cursor-pointer h-100 sm-h-450" onClick={() => onNavigate(slide.path)}>
+                            <Image src={slide.image} alt={slide.alt} className="w-full h-full object-cover flex filter-b3" loading="eager" />
+                            <div className="absolute top-0 left-0 h-full w-full flex items-end">
+                                <div className='w-full flex items-end px-50 py-90'>
+                                    <div className="w-60">
+                                        <p className="text-white font-400 headpara-text uppercase">{slide.tag}</p>
+                                        <h2 className="text-white font-500 large-text uppercase mt-6">{slide.title}</h2>
+                                    </div>
+                                    <div className="w-40 flex justify-end">
+                                        <Button
+                                            text={slide.buttonText}
+                                            version="v1"
+                                            bg="white"
+                                            color="dark"
+                                            className="rounded-5"
+                                            onClick={(e) => { e?.stopPropagation?.(); onNavigate(slide.path); }}
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>

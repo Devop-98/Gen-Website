@@ -5,10 +5,6 @@ import Layout from '../components/layout/Layout';
 import Loader from '../components/common/generic/Loader';
 
 import Home from '../pages/home/Home';
-// Auth
-const Login = React.lazy(() => import("../pages/auth/Login"));
-const Register = React.lazy(() => import("../pages/auth/Register"));
-const ForgotPassword = React.lazy(() => import("../pages/auth/ForgotPassword"));
 // Pages
 const About = React.lazy(() => import('../pages/about/About'));
 const Blog = React.lazy(() => import('../pages/blogs/Blog'));
@@ -21,6 +17,7 @@ const Terms = React.lazy(() => import('../pages/content/Terms'));
 const Privacy = React.lazy(() => import('../pages/content/Privacy'));
 const Faq = React.lazy(() => import('../pages/content/Faq'));
 const Category = React.lazy(() => import('../pages/category/Category'));
+const Profile = React.lazy(() => import('../pages/auth/Profile'));
 
 function AppRoutes() {
     const location = useLocation();
@@ -58,10 +55,6 @@ function AppRoutes() {
             )}
             <React.Suspense fallback={null}>
                 <Routes>
-                    <Route path="/login" element={<Login />} />
-                    <Route path="/register" element={<Register />} />
-                    <Route path="/forgot-password" element={<ForgotPassword />} />
-
                     <Route path="/" element={<Layout />}>
                         <Route index element={<Home />} />
                         <Route path="about" element={<About />} />
@@ -78,6 +71,8 @@ function AppRoutes() {
                         <Route path="faq" element={<Faq />} />
                         <Route path="terms" element={<Terms />} />
                         <Route path="privacy" element={<Privacy />} />
+                        <Route path="profile" element={<Profile />} />
+                        <Route path="profie" element={<Navigate to="/profile" replace />} />
                         <Route path="home" element={<Navigate to="/" replace />} />
                     </Route>
                     <Route path="*" element={<h2 style={{ textAlign: 'center', padding: '100px 20px' }}>404 - Page Not Found</h2>} />

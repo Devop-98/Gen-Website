@@ -1,118 +1,84 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-import AuthLayout from "../../components/layout/sections/AuthLayout";
+import AuthLayout, { AUTH_FORM_PROPS, AuthLink, getAuthError } from "../../components/layout/sections/AuthLayout";
 import FormBuilder from "../../components/forms/FormBuilder";
-import Steps from "../../components/common/Steps";
 import OtpStep from "./OtpStep";
-import { useAuth } from "../../feature/authSlice";
+import { useAuth } from "../../feature";
 import { maskContact, showToast } from "../../utils";
 
 const STEPS = ["Mobile", "Verify OTP", "New Password"];
 
 const STEP_FIELDS = {
-  1: [
-    {
-      name: "mobile",
-      label: "Registered Mobile Number",
-      type: "tel",
-      icon: "Phone",
-      iconPosition: "left",
-      placeholder: "Enter 10-digit mobile number",
-      validation: { required: true, mobile: true },
-    },
-  ],
+  1: [{ name: "mobile", label: "Registered Mobile Number", type: "tel", validation: { required: true, mobile: true } }],
   3: [
-    {
-      name: "newPassword",
-      label: "New Password",
-      type: "password",
-      icon: "Lock",
-      iconPosition: "left",
-      placeholder: "Minimum 6 characters",
-      validation: { required: true, minLength: 6 },
-    },
-    {
-      name: "confirmPassword",
-      label: "Confirm Password",
-      type: "password",
-      icon: "Lock",
-      iconPosition: "left",
-      placeholder: "Re-enter new password",
-      validation: { required: true, minLength: 6 },
-    },
+    { name: "newPassword", label: "New Password", type: "password", validation: { required: true, minLength: 6 } },
+    { name: "confirmPassword", label: "Confirm Password", type: "password", validation: { required: true, minLength: 6 } },
   ],
 };
 
-const getErr = (err, fallback) => (typeof err === "string" ? err : err?.message || fallback);
+const STEP_TITLES = { 1: "Forgot Password?", 2: "Verify OTP", 3: "Reset Password" };
 
-const ForgotPassword = () => {
+const ForgotPassword = ({ isModal = false, onSwitchView }) => {
   const navigate = useNavigate();
   const { forgotPassword, verifyForgotOtp, resetPassword } = useAuth();
-
   const [step, setStep] = useState(1);
   const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const goToLogin = useCallback(() => (onSwitchView ? onSwitchView("login") : navigate("/")), [onSwitchView, navigate]);
+
+  const runAction = useCallback(async (fn, fallback) => {
+    setSubmitting(true);
+    try {
+      await fn();
+    } catch (err) {
+      showToast(getAuthError(err, fallback), "danger");
+    } finally {
+      setSubmitting(false);
+    }
+  }, []);
+
   const sendOtp = useCallback(
-    async (target = mobile) => {
+    (target = mobile) => {
       const cleanMobile = (target || "").trim();
-      setSubmitting(true);
-      try {
+      return runAction(async () => {
         await forgotPassword({ mobile: cleanMobile }).unwrap();
         setMobile(cleanMobile);
         setStep(2);
         showToast("Verification OTP sent to your mobile number.", "success");
-      } catch (err) {
-        showToast(getErr(err, "Failed to send OTP"), "danger");
-      } finally {
-        setSubmitting(false);
-      }
+      }, "Failed to send OTP");
     },
-    [forgotPassword, mobile],
+    [forgotPassword, mobile, runAction],
   );
 
   const handleVerifyOtp = useCallback(
-    async (e) => {
+    (e) => {
       e?.preventDefault?.();
       if (otp.trim().length < 4) return showToast("Please enter the 4-digit OTP", "warning");
-      setSubmitting(true);
-      try {
+      return runAction(async () => {
         await verifyForgotOtp({ mobile, otp: otp.trim() }).unwrap();
         setStep(3);
         showToast("OTP verified. Set your new password.", "success");
-      } catch (err) {
-        showToast(getErr(err, "Invalid OTP code"), "danger");
-      } finally {
-        setSubmitting(false);
-      }
+      }, "Invalid OTP code");
     },
-    [verifyForgotOtp, mobile, otp],
+    [verifyForgotOtp, mobile, otp, runAction],
   );
 
   const handleResetPassword = useCallback(
-    async (data) => {
-      if (data.newPassword !== data.confirmPassword) {
-        return showToast("Passwords do not match", "danger");
-      }
-      setSubmitting(true);
-      try {
-        await resetPassword({
-          mobile,
-          otp: otp.trim(),
-          password: data.newPassword,
-          newPassword: data.newPassword,
-        }).unwrap();
+    ({ newPassword, confirmPassword }) => {
+      if (newPassword !== confirmPassword) return showToast("Passwords do not match", "danger");
+      return runAction(async () => {
+        await resetPassword({ mobile, otp: otp.trim(), password: newPassword, newPassword }).unwrap();
         showToast("Password reset successfully! Please log in.", "success");
-        navigate("/login");
-      } catch (err) {
-        showToast(getErr(err, "Failed to reset password"), "danger");
-      } finally {
-        setSubmitting(false);
-      }
+        setStep(1);
+        setMobile("");
+        setOtp("");
+        goToLogin();
+      }, "Failed to reset password");
     },
-    [resetPassword, mobile, otp, navigate],
+    [resetPassword, mobile, otp, goToLogin, runAction],
   );
 
   const subtitle = useMemo(() => {
@@ -120,32 +86,27 @@ const ForgotPassword = () => {
     if (step === 2) {
       return (
         <>
-          Enter the 4-digit code sent to{" "}
-          <span className="text-dark font-600">{maskContact(mobile)}</span>
+          Enter the 4-digit code sent to <span className="text-dark font-600">{maskContact(mobile)}</span>
         </>
       );
     }
     return "Choose a strong new password.";
   }, [step, mobile]);
 
-  const footer = useMemo(
-    () => (
-      <Link to="/login" className="text-primary font-500 underline small-text">
-        Back to sign in
-      </Link>
-    ),
-    [],
-  );
-
   return (
     <AuthLayout
+      isModal={isModal}
       heroTitle="Reset Access!"
-      title={step === 1 ? "Forgot Password?" : step === 2 ? "Verify OTP" : "Reset Password"}
+      title={STEP_TITLES[step]}
       subtitle={subtitle}
-      footer={footer}
+      steps={STEPS}
+      currentStep={step}
+      footer={
+        <AuthLink className="text-primary font-500 small-text" onClick={goToLogin}>
+          Back to sign in
+        </AuthLink>
+      }
     >
-      <Steps version="v3" steps={STEPS} currentStep={step} className="mb-20" />
-
       {step === 2 ? (
         <OtpStep
           otp={otp}
@@ -157,17 +118,14 @@ const ForgotPassword = () => {
         />
       ) : (
         <FormBuilder
+          {...AUTH_FORM_PROPS}
           key={`forgot-step-${step}`}
           fields={STEP_FIELDS[step]}
-          version="v1"
-          submitType="json"
           submitText={
             step === 1
               ? submitting ? "Sending OTP..." : "Send OTP"
               : submitting ? "Updating..." : "Reset Password"
           }
-          buttonVersion="v3"
-          buttonBg="#11181b"
           isSubmitting={submitting}
           onSubmit={step === 1 ? (d) => sendOtp(d.mobile) : handleResetPassword}
         />

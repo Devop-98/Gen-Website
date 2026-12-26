@@ -11,11 +11,16 @@ const axiosInstance = axios.create({
 // Request interceptor
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("token");
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    config.params = {
+      website: true,
+      ...(config.params || {}),
+    };
 
     return config;
   },
@@ -46,7 +51,10 @@ axiosInstance.interceptors.response.use(
         msg.includes("facebook") ||
         msg.includes("instagram") ||
         (url.includes("/social/") && !msg.includes("token") && !msg.includes("authorization"));
-      if (!isUpstreamSocialError) {
+      const isPublicWebsiteRequest =
+        error.config?.params?.website === true ||
+        String(error.config?.params?.website).toLowerCase() === "true";
+      if (!isUpstreamSocialError && !isPublicWebsiteRequest && typeof window !== "undefined") {
         localStorage.removeItem("token");
         localStorage.removeItem("appState");
       }

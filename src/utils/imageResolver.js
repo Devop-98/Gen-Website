@@ -1,68 +1,110 @@
-const getEnv = (key, fallback = "") =>
-  (typeof import.meta !== "undefined" && import.meta.env && import.meta.env[key]) ||
-  (typeof process !== "undefined" && process.env && process.env[key]) ||
-  fallback;
+const DEFAULT_IMAGE_BASE_URL =
+  "https://raw.githubusercontent.com/Devop-98/Generic_Image/refs/heads/main/images";
 
-const VITE_IMAGE = getEnv(
-  "VITE_IMAGE",
-  "https://raw.githubusercontent.com/Rstar-1/generic_images/refs/heads/main/ashmita/"
-);
+const BASE_IMAGE_URL = (
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_IMAGE) ||
+  globalThis?.process?.env?.VITE_IMAGE ||
+  DEFAULT_IMAGE_BASE_URL
+).replace(/\/+$/, "");
 
-const parseImageTokens = () => {
-  const raw = getEnv("VITE_IMAGE_TOKENS", "");
-  if (!raw || typeof raw !== "string") return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
+const API_BASE_URL = (
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
+  globalThis?.process?.env?.VITE_API_URL ||
+  "http://localhost:5000"
+).replace(/\/+$/, "");
+
+const ABSOLUTE_URL_RE = /^(?:https?:\/\/|data:|blob:|\/\/)/i;
+const GITHUB_RAW_URL_RE = /^https?:\/\/raw\.githubusercontent\.com\//i;
+const IMAGE_OBJECT_KEYS = [
+  "url",
+  "src",
+  "path",
+  "secure_url",
+  "preview",
+  "image",
+  "avatar",
+  "profileImage",
+];
+
+const extractImageValue = (val) => {
+  const item = Array.isArray(val) ? val[0] : val;
+  if (!item) return "";
+  if (typeof item === "string") return item;
+  if (typeof item === "object") {
+    for (const key of IMAGE_OBJECT_KEYS) {
+      const candidate = item[key];
+      if (typeof candidate === "string" && candidate.trim()) return candidate;
+    }
   }
+  return "";
 };
 
-const IMAGE_TOKENS = parseImageTokens();
+const GITHUB_BLOB_URL_RE =
+  /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i;
+
+const toRawGitHubUrl = (value) => {
+  const match = value.match(GITHUB_BLOB_URL_RE);
+  if (!match) return value;
+  return `https://raw.githubusercontent.com/${match[1]}/${match[2]}/${match[3]}`;
+};
+
+export const getGitHubMediaProxyUrl = (rawUrl) => {
+  const trimmed = toRawGitHubUrl(extractImageValue(rawUrl).trim());
+  if (!GITHUB_RAW_URL_RE.test(trimmed)) return "";
+  // Strip ephemeral ?token= query params so backend proxy caches by canonical repo file path.
+  const cleanUrl = trimmed.split(/[?#]/)[0];
+  return `${API_BASE_URL}/api/media/github?url=${encodeURIComponent(cleanUrl)}&website=true`;
+};
 
 export const resolveImagePath = (path) => {
-  if (!path) return "";
-  if (typeof path !== "string") return path;
-
-  const trimmed = path.trim();
+  const trimmed = extractImageValue(path).trim();
   if (!trimmed) return "";
 
-  if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("data:") ||
-    trimmed.startsWith("blob:") ||
-    trimmed.startsWith("//")
-  ) {
-    return trimmed;
+  const normalizedUrl = toRawGitHubUrl(trimmed);
+  if (ABSOLUTE_URL_RE.test(normalizedUrl)) {
+    if (
+      GITHUB_RAW_URL_RE.test(normalizedUrl) &&
+      !/[?&]token=/i.test(normalizedUrl) &&
+      /^https?:\/\/raw\.githubusercontent\.com\/Devop-98\/Generic_Image\//i.test(
+        normalizedUrl,
+      )
+    ) {
+      return getGitHubMediaProxyUrl(normalizedUrl);
+    }
+    return normalizedUrl;
   }
 
-  const [rawBase, rawQuery] = VITE_IMAGE.split("?");
-  const base = rawBase.replace(/\/+$/, "");
-  const cleanPath = trimmed
-    .replace(/^(\.\.\/|\.\/)+assets\//, "")
-    .replace(/^\/?(src\/)?assets\//, "")
+  const normalized = normalizedUrl.replace(/\\/g, "/");
+  if (/^\/?api\//i.test(normalized)) {
+    return `${API_BASE_URL}/${normalized.replace(/^\/+/, "")}`;
+  }
+
+  const uploadsIdx = normalized.toLowerCase().indexOf("uploads/");
+  if (uploadsIdx !== -1) {
+    return `${API_BASE_URL}/${normalized.slice(uploadsIdx)}`;
+  }
+
+  let clean = normalized
+    .replace(/^(?:\.\.?\/)*(?:src\/)?assets\/|^\/+/g, "")
     .replace(/^\/+/, "");
-
-  const resolved = base ? `${base}/${cleanPath}` : `/${cleanPath}`;
-  if (resolved.includes("token=")) return resolved;
-
-  const [pathOnly] = cleanPath.split("?");
-  const fileName = pathOnly.split("/").pop();
-  const perFileToken = IMAGE_TOKENS[pathOnly] || IMAGE_TOKENS[fileName];
-
-  if (perFileToken) {
-    return `${resolved}${resolved.includes("?") ? "&" : "?"}token=${perFileToken}`;
+  if (BASE_IMAGE_URL.endsWith("/images") && /^images\//i.test(clean)) {
+    clean = clean.replace(/^images\/+/i, "");
   }
-
-  if (!rawQuery) return resolved;
-  return `${resolved}${resolved.includes("?") ? "&" : "?"}${rawQuery}`;
+  const built = BASE_IMAGE_URL ? `${BASE_IMAGE_URL}/${clean}` : `/${clean}`;
+  if (
+    /^https?:\/\/raw\.githubusercontent\.com\/Devop-98\/Generic_Image\//i.test(
+      built,
+    )
+  ) {
+    return getGitHubMediaProxyUrl(built);
+  }
+  return built;
 };
-
-export const getGitHubMediaProxyUrl = () => null;
 
 export const carpetPatchBanner =
   "https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=1600&q=80";
+
+export const carpetBanner = carpetPatchBanner;
+export const metalPatchBanner = carpetPatchBanner;
 
 export default resolveImagePath;
