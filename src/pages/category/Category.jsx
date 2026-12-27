@@ -2,10 +2,11 @@ import React, { lazy, Suspense, memo } from 'react';
 
 import LazySection from '../../components/common/LazySection';
 import Container from '../../components/common/Container';
+import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
 import { useVendorCatalog } from '../../components/layout/sections/CardLayout';
 import SEO from '../../seo';
-import { SectionFallback, carpetPatchBanner } from '../../utils';
+import { carpetPatchBanner } from '../../utils';
 import CatSection from './sections/CatSection';
 
 const TrendingSection = lazy(() => import('../home/sections/TrendingSection'));
@@ -25,6 +26,32 @@ const BREADCRUMBS = [
   { label: 'Categories', path: '/category' },
 ];
 
+const FORTH_STYLE = { background: 'var(--forth)' };
+
+const CATEGORY_SECTIONS = [
+  {
+    id: 'trending',
+    Component: TrendingSection,
+    minHeight: '360px',
+    containerStyle: FORTH_STYLE,
+    skeleton: <Skeleton variant="array-card" count={4} className="py-40" imageHeight="240px" />,
+  },
+  {
+    id: 'offer',
+    Component: OfferSection,
+    minHeight: '360px',
+    skeleton: <Skeleton variant="array-card" count={3} className="grid-cols-3 sm-grid-cols-1 gap-12 py-40" imageHeight="320px" />,
+  },
+  {
+    id: 'patch',
+    Component: PatchSection,
+    minHeight: '300px',
+    containerClass: 'relative z-10',
+    containerStyle: PATCH_STYLE,
+    skeleton: <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />,
+  },
+];
+
 const Category = () => {
   const { activeCategories, categoriesLoading } = useVendorCatalog({ withCategories: true });
 
@@ -39,27 +66,18 @@ const Category = () => {
       <Container>
         <CatSection items={activeCategories} loading={categoriesLoading} />
       </Container>
-      <LazySection placeholderHeight="360px" placeholder={<SectionFallback minHeight="360px" />}>
-        <Suspense fallback={<SectionFallback minHeight="360px" />}>
-          <Container style={{ background: 'var(--forth)' }}>
-            <TrendingSection />
-          </Container>
-        </Suspense>
-      </LazySection>
-      <LazySection placeholderHeight="360px" placeholder={<SectionFallback minHeight="360px" />}>
-        <Suspense fallback={<SectionFallback minHeight="360px" />}>
-          <Container>
-            <OfferSection />
-          </Container>
-        </Suspense>
-      </LazySection>
-      <LazySection placeholderHeight="300px" placeholder={<SectionFallback minHeight="300px" />}>
-        <Suspense fallback={<SectionFallback minHeight="300px" />}>
-          <Container className="relative z-10" style={PATCH_STYLE}>
-            <PatchSection />
-          </Container>
-        </Suspense>
-      </LazySection>
+      {CATEGORY_SECTIONS.map(({ id, Component, minHeight, containerClass, containerStyle, skeleton }) => {
+        const placeholder = <Container className={containerClass} style={containerStyle}>{skeleton}</Container>;
+        return (
+          <LazySection key={id} placeholderHeight={minHeight} placeholder={placeholder}>
+            <Container className={containerClass} style={containerStyle}>
+              <Suspense fallback={skeleton}>
+                <Component />
+              </Suspense>
+            </Container>
+          </LazySection>
+        );
+      })}
     </>
   );
 };

@@ -94,13 +94,13 @@ const ProductDetail = () => {
   const [isEnquiryOpen, setIsEnquiryOpen] = useState(false);
   const [isPackagingModalOpen, setIsPackagingModalOpen] = useState(false);
 
-  useEffect(() => {
+  const syncProductDetail = useCallback((force = false) => {
     const stateProd = location.state?.product;
-    if (stateProd) setFetchedProduct(stateProd);
+    if (!force && stateProd) setFetchedProduct(stateProd);
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (!products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (!productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (VENDOR_MOBILE && !users?.length) {
+    if (force || !products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
           const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
@@ -108,7 +108,7 @@ const ProductDetail = () => {
         })
         .catch(() => { });
     }
-    if (id && !stateProd) {
+    if (id && (force || !stateProd)) {
       getProductById?.(id)
         .then((res) => {
           const item = res?.product || res?.data || res;
@@ -117,6 +117,20 @@ const ProductDetail = () => {
         .catch(() => { });
     }
   }, [id, location.state, products?.length, productCategories?.length, users?.length, getProducts, getProductCategories, getProductById]);
+
+  useEffect(() => {
+    syncProductDetail(false);
+  }, [syncProductDetail]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onRealtime = (e) => {
+      const entityType = e?.detail?.entityType;
+      if (!entityType || ['Product', 'ProductCategory', 'Review', 'User'].includes(entityType)) syncProductDetail(true);
+    };
+    window.addEventListener('realtime-entity-updated', onRealtime);
+    return () => window.removeEventListener('realtime-entity-updated', onRealtime);
+  }, [syncProductDetail]);
 
   const vendorUser = useMemo(
     () => (VENDOR_MOBILE ? findVendorByMobile([...(apiVendorUser ? [apiVendorUser] : []), ...(users || [])], VENDOR_MOBILE) : null),

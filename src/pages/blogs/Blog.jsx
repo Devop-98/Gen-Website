@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, memo } from 'react';
 import LazySection from '../../components/common/LazySection';
 import Container from '../../components/common/Container';
+import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
 import SEO from '../../seo';
 import { carpetPatchBanner } from '../../utils';
@@ -21,17 +22,23 @@ const PATCH_STYLE = {
   backgroundAttachment: 'fixed',
 };
 
+const patchFallback = (
+  <Container className="relative z-10" style={PATCH_STYLE}>
+    <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />
+  </Container>
+);
+
 const Blog = () => (
   <>
     <SEO page="blog" breadcrumbs={BREADCRUMBS} />
     <Banner title="News & Articles" desc="News & Media" breadcrumbs={BREADCRUMBS} />
-    <Suspense fallback={<div className="w-full" style={{ minHeight: '600px' }} />}>
-      <Container>
+    <Container>
+      <Suspense fallback={<Skeleton variant="supplier" count={4} className="py-40" imageHeight="220px" />}>
         <FilterSection />
-      </Container>
-    </Suspense>
-    <LazySection placeholderHeight="300px" placeholder={<div className="w-full" style={{ minHeight: '300px' }} />}>
-      <Suspense fallback={<div className="w-full" style={{ minHeight: '300px' }} />}>
+      </Suspense>
+    </Container>
+    <LazySection placeholderHeight="300px" placeholder={patchFallback}>
+      <Suspense fallback={patchFallback}>
         <Container className="relative z-10" style={PATCH_STYLE}>
           <PatchSection />
         </Container>

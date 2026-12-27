@@ -3,12 +3,13 @@ import { useParams, useNavigate } from 'react-router-dom';
 
 import Container from '../../../components/common/Container';
 import Button from '../../../components/common/Button';
+import Skeleton from '../../../components/common/Skeleton';
 import CardLayout from '../../../components/layout/sections/CardLayout';
 import Tab from '../../../components/common/Tab';
 import Table from '../../../components/common/Table';
 import { getUsersApi } from '../../../api';
 import { useProducts, useUsers, normalizeUser } from '../../../feature';
-import { findVendorByMobile, formatVendorAddress, matchesVendorRef, unwrapUserList } from '../../../utils';
+import { findVendorByMobile, formatVendorAddress, matchesVendorRef, parseSocialArray, unwrapUserList } from '../../../utils';
 
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || '').trim();
 
@@ -99,12 +100,12 @@ const DetailSection = ({ supplierName, brandKey: propBrandKey }) => {
   const [apiVendorUser, setApiVendorUser] = useState(null);
 
   const { users } = useUsers();
-  const { products, getProducts } = useProducts();
+  const { products, loading: productsLoading, getProducts } = useProducts();
 
-  useEffect(() => {
+  const fetchSupplierData = useCallback((force = false) => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (!products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
-    if (VENDOR_MOBILE && !users?.length) {
+    if (force || !products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
+    if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
           const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
@@ -113,6 +114,20 @@ const DetailSection = ({ supplierName, brandKey: propBrandKey }) => {
         .catch(() => {});
     }
   }, [getProducts, products?.length, users?.length]);
+
+  useEffect(() => {
+    fetchSupplierData(false);
+  }, [fetchSupplierData]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onRealtime = (e) => {
+      const entityType = e?.detail?.entityType;
+      if (!entityType || ['Product', 'User'].includes(entityType)) fetchSupplierData(true);
+    };
+    window.addEventListener('realtime-entity-updated', onRealtime);
+    return () => window.removeEventListener('realtime-entity-updated', onRealtime);
+  }, [fetchSupplierData]);
 
   const vendorUser = useMemo(
     () => (VENDOR_MOBILE ? findVendorByMobile([...(apiVendorUser ? [apiVendorUser] : []), ...(users || [])], VENDOR_MOBILE) : null),
@@ -123,12 +138,17 @@ const DetailSection = ({ supplierName, brandKey: propBrandKey }) => {
 
   const supplierInfo = useMemo(() => {
     const liveName = vendorUser?.fullname || vendorUser?.name;
+    const social = parseSocialArray(vendorUser?.social);
     return {
       ...JUBILANT_METAL_DATA,
       name: supplierName || liveName || (brandName ? brandName.charAt(0).toUpperCase() + brandName.slice(1) : JUBILANT_METAL_DATA.name),
+      contactPerson: liveName || JUBILANT_METAL_DATA.contactPerson,
       phone: vendorUser?.mobile || JUBILANT_METAL_DATA.phone,
       phoneFormatted: vendorUser?.mobile ? `+91 ${vendorUser.mobile}` : JUBILANT_METAL_DATA.phoneFormatted,
+      whatsapp: social.whatsapp || JUBILANT_METAL_DATA.whatsapp,
       email: vendorUser?.email || JUBILANT_METAL_DATA.email,
+      website: social.website || JUBILANT_METAL_DATA.website,
+      gstin: social.gst || JUBILANT_METAL_DATA.gstin,
       fullAddress: formatVendorAddress(vendorUser?.address) || JUBILANT_METAL_DATA.fullAddress,
     };
   }, [supplierName, brandName, vendorUser]);
@@ -250,7 +270,9 @@ const DetailSection = ({ supplierName, brandKey: propBrandKey }) => {
 
           {activeTab === 'catalog' && (
             <div className="mt-20">
-              {validProducts.length > 0 ? (
+              {productsLoading && !validProducts.length ? (
+                <Skeleton variant="array-card" count={4} imageHeight="180px" />
+              ) : validProducts.length > 0 ? (
                 <div className="grid-cols-4 sm-grid-cols-2 gap-12">
                   {validProducts.map((product) => (
                     <CardLayout

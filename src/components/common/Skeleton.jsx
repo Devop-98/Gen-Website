@@ -126,6 +126,35 @@ const Skeleton = React.memo(({
             );
             break;
         }
+        case "split":
+            content = (
+                <div className={`grid-cols-2 sm-grid-cols-1 gap-20 items-center ${className}`} style={style}>
+                    <div className="flex flex-column gap-12">
+                        <BaseSkeleton width="35%" height="14px" />
+                        <BaseSkeleton width="85%" height="32px" />
+                        <BaseSkeleton width="100%" height="14px" />
+                        <BaseSkeleton width="92%" height="14px" />
+                        <BaseSkeleton width="70%" height="14px" />
+                        <BaseSkeleton width="150px" height="40px" borderRadius="20px" className="mt-8" />
+                    </div>
+                    <BaseSkeleton height={height || "360px"} borderRadius="10px" />
+                </div>
+            );
+            break;
+        case "supplier":
+            content = (
+                <div className={`flex sm-grid-cols-1 gap-16 items-start ${className}`} style={style}>
+                    <div className="w-25 sm-w-full">
+                        <SkeletonCard theme={theme} imageHeight="140px" />
+                    </div>
+                    <div className="w-75 sm-w-full grid-cols-3 sm-grid-cols-2 gap-12">
+                        {Array.from({ length: count !== undefined ? Number(count) : 6 }, (_, idx) => (
+                            <SkeletonCard key={idx} theme={theme} imageHeight={imageHeight || "160px"} />
+                        ))}
+                    </div>
+                </div>
+            );
+            break;
         default:
             content = (
                 <BaseSkeleton

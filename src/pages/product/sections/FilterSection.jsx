@@ -202,11 +202,11 @@ const FilterSection = ({ showSpecify = false }) => {
   const { products, loading, getProducts } = useProducts();
   const { productCategories, getProductCategories } = useProductCategories();
 
-  React.useEffect(() => {
+  const fetchProductFilterData = React.useCallback((force = false) => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (!products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (!productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (VENDOR_MOBILE && !users?.length) {
+    if (force || !products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
           const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
@@ -215,6 +215,20 @@ const FilterSection = ({ showSpecify = false }) => {
         .catch(() => { });
     }
   }, [getProducts, getProductCategories, products?.length, productCategories?.length, users?.length]);
+
+  React.useEffect(() => {
+    fetchProductFilterData(false);
+  }, [fetchProductFilterData]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onRealtime = (e) => {
+      const entityType = e?.detail?.entityType;
+      if (!entityType || ['Product', 'ProductCategory', 'User'].includes(entityType)) fetchProductFilterData(true);
+    };
+    window.addEventListener('realtime-entity-updated', onRealtime);
+    return () => window.removeEventListener('realtime-entity-updated', onRealtime);
+  }, [fetchProductFilterData]);
 
   const vendorUser = React.useMemo(
     () => (VENDOR_MOBILE ? findVendorByMobile([...(apiVendorUser ? [apiVendorUser] : []), ...(users || [])], VENDOR_MOBILE) : null),

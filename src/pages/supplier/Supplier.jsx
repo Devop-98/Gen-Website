@@ -3,7 +3,9 @@ import { useParams } from 'react-router-dom';
 
 import LazySection from '../../components/common/LazySection';
 import Container from '../../components/common/Container';
+import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
+import { useVendorCatalog } from '../../components/layout/sections/CardLayout';
 import SEO from '../../seo';
 import { metalPatchBanner } from '../../utils';
 
@@ -33,36 +35,47 @@ const KNOWN_NAMES = {
 
 const Supplier = () => {
   const { brandName } = useParams();
+  const { vendorUser } = useVendorCatalog();
   const brandKey = (brandName || 'jubilantmetal').toLowerCase().replace(/[^a-z0-9]/g, '');
   const displayName = useMemo(
-    () => KNOWN_NAMES[brandKey] || (brandName ? brandName.charAt(0).toUpperCase() + brandName.slice(1) : 'Jubilant Metal And Alloys'),
-    [brandKey, brandName]
+    () =>
+      vendorUser?.fullname ||
+      vendorUser?.name ||
+      KNOWN_NAMES[brandKey] ||
+      (brandName ? brandName.charAt(0).toUpperCase() + brandName.slice(1) : 'Jubilant Metal And Alloys'),
+    [vendorUser, brandKey, brandName]
   );
 
   const breadcrumbs = useMemo(() => [
     { label: 'Home', path: '/' },
     { label: 'Products', path: '/product' },
-    { label: displayName, path: `/supplier/${brandKey}` },
-  ], [displayName, brandKey]);
+    { label: displayName, path: brandName ? `/supplier/${brandKey}` : '/supplier' },
+  ], [displayName, brandKey, brandName]);
+
+  const patchFallback = (
+    <Container className="relative z-10" style={PATCH_STYLE}>
+      <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />
+    </Container>
+  );
 
   return (
     <>
       <SEO
-        title="Jubilant Metal And Alloys - Stainless Steel Pipes, Flanges, Fittings & Fasteners | Mumbai"
-        description="Manufacturer, Stockist & Exporter of Stainless Steel Pipes, Tubes, Flanges, Pipe Fittings, Forged Fittings, Fasteners, Round Bars, Sheets & Plates. Girgaon, Mumbai - 400004."
-        path={`/supplier/${brandKey}`}
+        title={`${displayName} - Verified Supplier & Product Catalog`}
+        description={`Browse verified product catalog, business factsheet, and certifications for ${displayName}.`}
+        path={brandName ? `/supplier/${brandKey}` : '/supplier'}
         breadcrumbs={breadcrumbs}
       />
       <Banner
         title={displayName}
-        desc="Your Trusted Partner in Stainless Steel & Alloy Products | Girgaon, Mumbai"
+        desc="Verified Supplier, Stockist & Manufacturer Product Catalog"
         breadcrumbs={breadcrumbs}
       />
-      <Suspense fallback={<div className="w-full" style={{ minHeight: '600px' }} />}>
+      <Suspense fallback={<Container><Skeleton variant="supplier" className="py-40" /></Container>}>
         <DetailSection supplierName={displayName} brandKey={brandKey} />
       </Suspense>
-      <LazySection placeholderHeight="300px" placeholder={<div className="w-full" style={{ minHeight: '300px' }} />}>
-        <Suspense fallback={<div className="w-full" style={{ minHeight: '300px' }} />}>
+      <LazySection placeholderHeight="300px" placeholder={patchFallback}>
+        <Suspense fallback={patchFallback}>
           <Container className="relative z-10" style={PATCH_STYLE}>
             <PatchSection />
           </Container>

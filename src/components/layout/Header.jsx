@@ -1092,13 +1092,11 @@ const Header = () => {
     return buildAccountSwitcherList(isClient ? getSavedAccounts() : [], authUser, userKey, profile, resolveImagePath);
   }, [savedTick, isClient, authUser, userKey, profile]);
 
-  React.useEffect(() => {
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
+  const syncHeaderCatalog = React.useCallback((force = false) => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (!products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (!productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (VENDOR_MOBILE && !users?.length) {
+    if (force || !products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
           const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
@@ -1107,6 +1105,24 @@ const Header = () => {
         .catch(() => { });
     }
   }, [getProducts, getProductCategories, products?.length, productCategories?.length, users?.length]);
+
+  React.useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+    syncHeaderCatalog(false);
+  }, [syncHeaderCatalog]);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onRealtime = (e) => {
+      const entityType = e?.detail?.entityType;
+      if (!entityType || ["Product", "ProductCategory", "User"].includes(entityType)) {
+        syncHeaderCatalog(true);
+      }
+    };
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => window.removeEventListener("realtime-entity-updated", onRealtime);
+  }, [syncHeaderCatalog]);
 
   const vendorUser = React.useMemo(() => {
     if (!VENDOR_MOBILE) return null;

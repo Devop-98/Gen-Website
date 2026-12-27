@@ -1,12 +1,13 @@
 import React, { memo, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import Skeleton from '../../../components/common/Skeleton';
 import CardLayout, { useVendorCatalog } from '../../../components/layout/sections/CardLayout';
 import { slugify } from '../../../utils';
 
 const ProductSection = () => {
   const navigate = useNavigate();
-  const { activeProducts } = useVendorCatalog({ withProducts: true });
+  const { activeProducts, productsLoading } = useVendorCatalog({ withProducts: true });
 
   const rows = useMemo(() => {
     if (!activeProducts.length) return [];
@@ -22,6 +23,14 @@ const ProductSection = () => {
   const handleCategoryClick = useCallback((cat) => {
     navigate(`/product?category=${encodeURIComponent(cat)}`);
   }, [navigate]);
+
+  if (productsLoading && !activeProducts.length) {
+    return (
+      <div className="w-full py-30">
+        <Skeleton variant="array-card" count={4} imageHeight="220px" />
+      </div>
+    );
+  }
 
   if (!rows.length) return null;
 

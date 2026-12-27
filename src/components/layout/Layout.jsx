@@ -36,10 +36,9 @@ const Layout = () => {
     [apiVendorUser, users]
   );
 
-  useEffect(() => {
-    if (!VENDOR_MOBILE || fetchedRef.current) return;
-    const hasSocial = vendorUser && Array.isArray(vendorUser.social) && vendorUser.social.length > 0;
-    if (hasSocial) return;
+  const fetchVendor = React.useCallback((force = false) => {
+    if (!VENDOR_MOBILE) return;
+    if (!force && fetchedRef.current) return;
     fetchedRef.current = true;
     getUsersApi({ limit: 100, isDeleted: false, isActive: true, website: true, mobile: VENDOR_MOBILE })
       .then((res) => {
@@ -47,7 +46,21 @@ const Layout = () => {
         if (found) setApiVendorUser(found);
       })
       .catch(() => {});
-  }, [vendorUser]);
+  }, []);
+
+  useEffect(() => {
+    const hasSocial = vendorUser && Array.isArray(vendorUser.social) && vendorUser.social.length > 0;
+    if (!hasSocial) fetchVendor(false);
+  }, [vendorUser, fetchVendor]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onRealtime = (e) => {
+      if (!e?.detail?.entityType || e.detail.entityType === "User") fetchVendor(true);
+    };
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => window.removeEventListener("realtime-entity-updated", onRealtime);
+  }, [fetchVendor]);
 
   const socialItems = useMemo(() => {
     const parsed = parseSocialArray(vendorUser?.social);

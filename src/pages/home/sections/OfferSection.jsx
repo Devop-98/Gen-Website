@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import Image from '../../../components/common/Image';
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
+import Skeleton from '../../../components/common/Skeleton';
 import Heading from '../../../components/layout/generic/Heading';
 import CardLayout, { useVendorCatalog } from '../../../components/layout/sections/CardLayout';
 import { useCart } from '../../../feature';
@@ -88,7 +89,7 @@ SpaceCard.displayName = 'SpaceCard';
 const OfferSection = () => {
   const navigate = useNavigate();
   const { addToCart } = useCart();
-  const { activeProducts, activeCategories } = useVendorCatalog({ withProducts: true, withCategories: true });
+  const { activeProducts, activeCategories, productsLoading, categoriesLoading } = useVendorCatalog({ withProducts: true, withCategories: true });
 
   const [activeLookId, setActiveLookId] = useState(null);
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 768 : false));
@@ -124,7 +125,8 @@ const OfferSection = () => {
     navigate(`/product/${slugify(p.name) || p.id || p._id}`, { state: { product: p } });
   }, [addToCart, navigate]);
 
-  if (!spaces.length) return null;
+  const isLoading = (productsLoading || categoriesLoading) && !spaces.length;
+  if (!isLoading && !spaces.length) return null;
 
   return (
     <div className="w-full py-40">
@@ -134,23 +136,27 @@ const OfferSection = () => {
         title="Stainless Steel & Carbon Steel Seamless Pipes, Flanges & Pipe Fittings"
         subtitle="Browse ASTM/ASME specified piping components from Jubilant Metal's product range."
       />
-      <CardLayout
-        version="slide"
-        className="mt-30"
-        scrollStep={420}
-        items={spaces}
-        renderItem={(space, index) => (
-          <SpaceCard
-            key={space.id}
-            space={space}
-            isFirst={index === 0}
-            isMobile={isMobile}
-            isOpen={activeLookId === space.id}
-            onToggle={() => setActiveLookId((prev) => (prev === space.id ? null : space.id))}
-            onProductClick={handleProductClick}
-          />
-        )}
-      />
+      {isLoading ? (
+        <Skeleton variant="array-card" count={3} className="grid-cols-3 sm-grid-cols-1 gap-12 mt-30" imageHeight="320px" />
+      ) : (
+        <CardLayout
+          version="slide"
+          className="mt-30"
+          scrollStep={420}
+          items={spaces}
+          renderItem={(space, index) => (
+            <SpaceCard
+              key={space.id}
+              space={space}
+              isFirst={index === 0}
+              isMobile={isMobile}
+              isOpen={activeLookId === space.id}
+              onToggle={() => setActiveLookId((prev) => (prev === space.id ? null : space.id))}
+              onProductClick={handleProductClick}
+            />
+          )}
+        />
+      )}
     </div>
   );
 };

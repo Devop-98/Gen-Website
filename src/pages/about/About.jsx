@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, memo } from 'react';
 import Container from '../../components/common/Container';
 import LazySection from '../../components/common/LazySection';
+import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
 import SEO from '../../seo';
 import { carpetPatchBanner } from '../../utils';
@@ -14,9 +15,20 @@ const BREADCRUMBS = [
   { label: 'About Us', path: '/about' },
 ];
 
-const SECTIONS = [
-  { id: 'about-main', Component: AboutSection, isEager: true, containerStyle: { background: 'var(--forth)' } },
-  { id: 'about-detail', Component: DetailSection, minHeight: '360px' },
+const ABOUT_SECTIONS = [
+  {
+    id: 'about-main',
+    Component: AboutSection,
+    isEager: true,
+    containerStyle: { background: 'var(--forth)' },
+    skeleton: <Skeleton variant="split" className="py-50" />,
+  },
+  {
+    id: 'about-detail',
+    Component: DetailSection,
+    minHeight: '360px',
+    skeleton: <Skeleton variant="array-card" count={4} className="grid-cols-2 sm-grid-cols-1 gap-16 py-50" imageHeight="80px" />,
+  },
   {
     id: 'patch',
     Component: PatchSection,
@@ -29,6 +41,7 @@ const SECTIONS = [
       backgroundRepeat: 'no-repeat',
       backgroundAttachment: 'fixed',
     },
+    skeleton: <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />,
   },
 ];
 
@@ -36,19 +49,19 @@ const About = () => (
   <>
     <SEO page="about" breadcrumbs={BREADCRUMBS} />
     <Banner title="About Us" desc="Quality, Precision & Trusted Supply Partner" breadcrumbs={BREADCRUMBS} />
-    {SECTIONS.map(({ id, Component, isEager, minHeight = '200px', containerClass, containerStyle }) => {
-      const inner = (
-        <Suspense fallback={<div className="w-full" style={{ minHeight }} />}>
-          <Container className={containerClass} style={containerStyle}>
+    {ABOUT_SECTIONS.map(({ id, Component, isEager, minHeight = '200px', containerClass, containerStyle, skeleton }) => {
+      const content = (
+        <Container className={containerClass} style={containerStyle}>
+          <Suspense fallback={skeleton}>
             <Component />
-          </Container>
-        </Suspense>
+          </Suspense>
+        </Container>
       );
       return isEager ? (
-        <React.Fragment key={id}>{inner}</React.Fragment>
+        <React.Fragment key={id}>{content}</React.Fragment>
       ) : (
-        <LazySection key={id} placeholderHeight={minHeight} placeholder={<div className="w-full" style={{ minHeight }} />}>
-          {inner}
+        <LazySection key={id} placeholderHeight={minHeight} placeholder={<Container className={containerClass} style={containerStyle}>{skeleton}</Container>}>
+          {content}
         </LazySection>
       );
     })}

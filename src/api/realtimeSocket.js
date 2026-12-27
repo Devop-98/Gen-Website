@@ -18,7 +18,7 @@ const ENTITY_TAGS = {
 };
 
 let socketInstance = null;
-let connectedToken = "";
+let connectedKey = null;
 
 const getToken = () => {
   if (typeof window === "undefined") return "";
@@ -31,22 +31,20 @@ export const disconnectRealtimeSocket = () => {
     socketInstance.disconnect();
     socketInstance = null;
   }
-  connectedToken = "";
+  connectedKey = null;
 };
 
 export const connectRealtimeSocket = () => {
+  if (typeof window === "undefined") return null;
   const token = getToken();
-  if (!token) {
-    disconnectRealtimeSocket();
-    return null;
-  }
-  if (socketInstance && connectedToken === token) return socketInstance;
+  const nextKey = token || "__public__";
+  if (socketInstance && connectedKey === nextKey) return socketInstance;
   if (socketInstance) disconnectRealtimeSocket();
 
-  connectedToken = token;
+  connectedKey = nextKey;
   socketInstance = io(SOCKET_URL, {
     path: "/socket.io",
-    auth: { token },
+    auth: token ? { token, website: true } : { website: true },
     transports: ["websocket", "polling"],
     reconnection: true,
     reconnectionDelay: 2000,
@@ -58,9 +56,7 @@ export const connectRealtimeSocket = () => {
     if (tags.size > 0) {
       store.dispatch(apiSlice.util.invalidateTags(Array.from(tags)));
     }
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("realtime-entity-updated", { detail: payload }));
-    }
+    window.dispatchEvent(new CustomEvent("realtime-entity-updated", { detail: payload }));
   });
 
   return socketInstance;

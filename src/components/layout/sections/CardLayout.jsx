@@ -21,12 +21,12 @@ export const useVendorCatalog = ({ withProducts = false, withCategories = false 
   const { products, loading: productsLoading, getProducts } = useProducts();
   const { productCategories, loading: categoriesLoading, getProductCategories } = useProductCategories();
 
-  useEffect(() => {
+  const fetchCatalog = useCallback((force = false) => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
     const vendorParams = { ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) };
-    if (withProducts && !products?.length) getProducts(vendorParams).catch(() => {});
-    if (withCategories && !productCategories?.length) getProductCategories(vendorParams).catch(() => {});
-    if (VENDOR_MOBILE && !users?.length) {
+    if (withProducts && (force || !products?.length)) getProducts(vendorParams).catch(() => {});
+    if (withCategories && (force || !productCategories?.length)) getProductCategories(vendorParams).catch(() => {});
+    if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
           const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
@@ -35,6 +35,22 @@ export const useVendorCatalog = ({ withProducts = false, withCategories = false 
         .catch(() => {});
     }
   }, [withProducts, withCategories, getProducts, getProductCategories, products?.length, productCategories?.length, users?.length]);
+
+  useEffect(() => {
+    fetchCatalog(false);
+  }, [fetchCatalog]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onRealtime = (e) => {
+      const entityType = e?.detail?.entityType;
+      if (!entityType || ['Product', 'ProductCategory', 'User'].includes(entityType)) {
+        fetchCatalog(true);
+      }
+    };
+    window.addEventListener('realtime-entity-updated', onRealtime);
+    return () => window.removeEventListener('realtime-entity-updated', onRealtime);
+  }, [fetchCatalog]);
 
   const vendorUser = React.useMemo(
     () => (VENDOR_MOBILE ? findVendorByMobile([...(apiVendorUser ? [apiVendorUser] : []), ...(users || [])], VENDOR_MOBILE) : null),

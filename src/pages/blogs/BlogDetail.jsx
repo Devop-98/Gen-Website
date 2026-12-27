@@ -40,13 +40,13 @@ const BlogDetail = () => {
 
   const blogParam = id || searchParams.get('id') || searchParams.get('slug');
 
-  useEffect(() => {
+  const syncBlogDetail = useCallback((force = false) => {
     const stateBlog = location.state?.blog;
-    if (stateBlog) setFetchedBlog(stateBlog);
-    if (!blogs?.length) {
+    if (!force && stateBlog) setFetchedBlog(stateBlog);
+    if (force || !blogs?.length) {
       getBlogs({ limit: 100, isDeleted: false, isActive: true, website: true, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
     }
-    if (blogParam && !stateBlog) {
+    if (blogParam && (force || !stateBlog)) {
       getBlogById?.(blogParam)
         .then((res) => {
           const item = res?.blog || res?.data || res;
@@ -55,6 +55,20 @@ const BlogDetail = () => {
         .catch(() => {});
     }
   }, [blogParam, location.state, blogs?.length, getBlogs, getBlogById]);
+
+  useEffect(() => {
+    syncBlogDetail(false);
+  }, [syncBlogDetail]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onRealtime = (e) => {
+      const entityType = e?.detail?.entityType;
+      if (!entityType || ['Blog', 'BlogCategory', 'User'].includes(entityType)) syncBlogDetail(true);
+    };
+    window.addEventListener('realtime-entity-updated', onRealtime);
+    return () => window.removeEventListener('realtime-entity-updated', onRealtime);
+  }, [syncBlogDetail]);
 
   const activeBlogs = useMemo(
     () => (blogs || []).filter((b) => b && !b.isDeleted && b.isActive !== false && matchesVendorRef(b, null, VENDOR_MOBILE)),
