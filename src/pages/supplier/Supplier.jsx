@@ -6,7 +6,7 @@ import Container from '../../components/common/Container';
 import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
 import { useVendorCatalog } from '../../components/layout/sections/CardLayout';
-import SEO from '../../seo';
+import SEO from '../../seo/seoConfig';
 import { metalPatchBanner } from '../../utils';
 
 const DetailSection = lazy(() => import('./sections/DetailSection'));
@@ -35,7 +35,7 @@ const KNOWN_NAMES = {
 
 const Supplier = () => {
   const { brandName } = useParams();
-  const { vendorUser } = useVendorCatalog();
+  const { vendorUser, flags } = useVendorCatalog();
   const brandKey = (brandName || 'jubilantmetal').toLowerCase().replace(/[^a-z0-9]/g, '');
   const displayName = useMemo(
     () =>
@@ -54,15 +54,20 @@ const Supplier = () => {
 
   const patchFallback = (
     <Container className="relative z-10" style={PATCH_STYLE}>
-      <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />
+      <Skeleton variant="patch" />
+    </Container>
+  );
+
+  const patchSkeleton = (
+    <Container className="relative z-10" style={{ background: 'var(--forth)', borderTop: '1px solid #e2e8f0' }}>
+      <Skeleton variant="patch" />
     </Container>
   );
 
   return (
     <>
       <SEO
-        title={`${displayName} - Verified Supplier & Product Catalog`}
-        description={`Browse verified product catalog, business factsheet, and certifications for ${displayName}.`}
+        page="supplier"
         path={brandName ? `/supplier/${brandKey}` : '/supplier'}
         breadcrumbs={breadcrumbs}
       />
@@ -72,15 +77,23 @@ const Supplier = () => {
         breadcrumbs={breadcrumbs}
       />
       <Suspense fallback={<Container><Skeleton variant="supplier" className="py-40" /></Container>}>
-        <DetailSection supplierName={displayName} brandKey={brandKey} />
+        {flags.SKELETON ? (
+          <Container><Skeleton variant="supplier" className="py-40" /></Container>
+        ) : (
+          <DetailSection supplierName={displayName} brandKey={brandKey} />
+        )}
       </Suspense>
-      <LazySection placeholderHeight="300px" placeholder={patchFallback}>
-        <Suspense fallback={patchFallback}>
-          <Container className="relative z-10" style={PATCH_STYLE}>
-            <PatchSection />
-          </Container>
-        </Suspense>
-      </LazySection>
+      {flags.SKELETON ? (
+        patchSkeleton
+      ) : (
+        <LazySection placeholderHeight="300px" placeholder={patchFallback}>
+          <Suspense fallback={patchFallback}>
+            <Container className="relative z-10" style={PATCH_STYLE}>
+              <PatchSection />
+            </Container>
+          </Suspense>
+        </LazySection>
+      )}
     </>
   );
 };

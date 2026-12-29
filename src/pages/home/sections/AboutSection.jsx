@@ -36,10 +36,13 @@ const AboutSection = React.memo(() => {
 
                 <div className="relative rounded-10 overflow-hidden h-500 sm-h-360 w-full sm-mt-16">
                     <Image
-                        src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&q=80"
+                        src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&fm=webp&q=75"
                         alt="Ship Freight Services"
+                        width={800}
+                        height={500}
                         className="w-full h-full object-cover flex"
-                        loading="eager"
+                        loading="lazy"
+                        decoding="async"
                     />
 
                     <div

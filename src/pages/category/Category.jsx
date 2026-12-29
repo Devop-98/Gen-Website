@@ -5,7 +5,7 @@ import Container from '../../components/common/Container';
 import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
 import { useVendorCatalog } from '../../components/layout/sections/CardLayout';
-import SEO from '../../seo';
+import SEO from '../../seo/seoConfig';
 import { carpetPatchBanner } from '../../utils';
 import CatSection from './sections/CatSection';
 
@@ -34,13 +34,13 @@ const CATEGORY_SECTIONS = [
     Component: TrendingSection,
     minHeight: '360px',
     containerStyle: FORTH_STYLE,
-    skeleton: <Skeleton variant="array-card" count={4} className="py-40" imageHeight="240px" />,
+    skeleton: <Skeleton variant="trending" count={5} />,
   },
   {
     id: 'offer',
     Component: OfferSection,
     minHeight: '360px',
-    skeleton: <Skeleton variant="array-card" count={3} className="grid-cols-3 sm-grid-cols-1 gap-12 py-40" imageHeight="320px" />,
+    skeleton: <Skeleton variant="offer" count={3} />,
   },
   {
     id: 'patch',
@@ -48,12 +48,13 @@ const CATEGORY_SECTIONS = [
     minHeight: '300px',
     containerClass: 'relative z-10',
     containerStyle: PATCH_STYLE,
-    skeleton: <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />,
+    skeletonStyle: { background: 'var(--forth)', borderTop: '1px solid #e2e8f0' },
+    skeleton: <Skeleton variant="patch" />,
   },
 ];
 
 const Category = () => {
-  const { activeCategories, categoriesLoading } = useVendorCatalog({ withCategories: true });
+  const { activeCategories, categoriesLoading, isSkeleton } = useVendorCatalog({ withCategories: true });
 
   return (
     <>
@@ -66,8 +67,9 @@ const Category = () => {
       <Container>
         <CatSection items={activeCategories} loading={categoriesLoading} />
       </Container>
-      {CATEGORY_SECTIONS.map(({ id, Component, minHeight, containerClass, containerStyle, skeleton }) => {
-        const placeholder = <Container className={containerClass} style={containerStyle}>{skeleton}</Container>;
+      {CATEGORY_SECTIONS.map(({ id, Component, minHeight, containerClass, containerStyle, skeletonStyle, skeleton }) => {
+        const placeholder = <Container className={containerClass} style={isSkeleton ? (skeletonStyle || containerStyle) : containerStyle}>{skeleton}</Container>;
+        if (isSkeleton) return <React.Fragment key={id}>{placeholder}</React.Fragment>;
         return (
           <LazySection key={id} placeholderHeight={minHeight} placeholder={placeholder}>
             <Container className={containerClass} style={containerStyle}>

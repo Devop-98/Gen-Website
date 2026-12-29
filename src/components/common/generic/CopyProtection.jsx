@@ -1,8 +1,11 @@
 import React from "react";
+import { useVendorConfig } from "../../../feature";
 
 const CopyProtection = () => {
+  const { flags } = useVendorConfig();
+
   React.useEffect(() => {
-    if (String(import.meta.env.VITE_PRIVACY).toLowerCase() !== "true") return;
+    if (!flags.PRIVACY) return undefined;
 
     const prevent = (e) => e.preventDefault();
     document.addEventListener("contextmenu", prevent);
@@ -14,7 +17,7 @@ const CopyProtection = () => {
       document.removeEventListener("copy", prevent);
       document.removeEventListener("cut", prevent);
     };
-  }, []);
+  }, [flags.PRIVACY]);
 
   return null;
 };

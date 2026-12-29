@@ -34,11 +34,13 @@ export const cartSlice = createSlice({
         existingItem.quantity += quantity;
       } else {
         state.cartItems.push({
-          id: product.id || Date.now(),
+          id: product.id || product._id || Date.now(),
+          _id: product._id || null,
+          productId: product.productId || product._id || product.id || null,
           name: product.name || product.title || "Product",
           category: product.category || "Standard",
           price,
-          priceFormatted: product.priceFormatted || `$${price.toFixed(2)}`,
+          priceFormatted: product.priceFormatted || `₹${price.toFixed(2)}`,
           quantity,
           image: product.image,
           color: product.color || null,
@@ -86,7 +88,6 @@ export const {
 
 const EMPTY_CART_ITEMS = [];
 
-// Selectors
 export const selectCartItems = (state) => state.cart?.cartItems || EMPTY_CART_ITEMS;
 export const selectIsCartOpen = (state) => Boolean(state.cart?.isCartOpen);
 export const selectCartQty = (state) =>
@@ -100,7 +101,6 @@ export const selectCartSubtotal = (state) =>
     0,
   );
 
-// Unified useCart Hook
 export const useCart = () => {
   const dispatch = useDispatch();
   const cartItems = useSelector(selectCartItems);

@@ -172,7 +172,7 @@ const Button = memo(({
   };
 
   const content = added ? "Added" : children || text;
-  const versionClass = VERSION_CLASSES[version] || "w-full py-7 small-text";
+  const versionClass = VERSION_CLASSES[version] ?? "w-full py-7 small-text";
 
   return (
     <button

@@ -50,6 +50,7 @@ export const Badge = React.memo(({
     icon,
     iconPosition = "left",
     iconSize = 12,
+    iconStrokeWidth = "2.5",
     iconColor,
     iconClassName = "",
     dot,
@@ -84,7 +85,7 @@ export const Badge = React.memo(({
     const bgClass = !isColorCode(finalBg) && String(finalBg).startsWith("bg-") ? finalBg : "";
     const textClass = !isColorCode(finalColor) && String(finalColor).startsWith("text-") ? finalColor : "";
     const iconEl = icon ? (
-        <Icon name={icon} width={iconSize} height={iconSize} strokeWidth="2.5" stroke={iconColor || "currentColor"} className={iconClassName} />
+        <Icon name={icon} width={iconSize} height={iconSize} strokeWidth={iconStrokeWidth} stroke={iconColor || "currentColor"} className={iconClassName} />
     ) : null;
 
     return (

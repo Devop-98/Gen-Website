@@ -7,7 +7,7 @@ import { slugify } from '../../../utils';
 
 const ProductSection = () => {
   const navigate = useNavigate();
-  const { activeProducts, productsLoading } = useVendorCatalog({ withProducts: true });
+  const { activeProducts, productsLoading, isSkeleton } = useVendorCatalog({ withProducts: true });
 
   const rows = useMemo(() => {
     if (!activeProducts.length) return [];
@@ -24,12 +24,8 @@ const ProductSection = () => {
     navigate(`/product?category=${encodeURIComponent(cat)}`);
   }, [navigate]);
 
-  if (productsLoading && !activeProducts.length) {
-    return (
-      <div className="w-full py-30">
-        <Skeleton variant="array-card" count={4} imageHeight="220px" />
-      </div>
-    );
+  if (isSkeleton || (productsLoading && !activeProducts.length)) {
+    return <Skeleton variant="product-row" rows={2} count={5} />;
   }
 
   if (!rows.length) return null;

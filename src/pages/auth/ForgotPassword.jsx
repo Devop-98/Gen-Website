@@ -19,7 +19,7 @@ const STEP_FIELDS = {
 
 const STEP_TITLES = { 1: "Forgot Password?", 2: "Verify OTP", 3: "Reset Password" };
 
-const ForgotPassword = ({ isModal = false, onSwitchView }) => {
+const ForgotPassword = ({ isModal = false, onClose, onSwitchView }) => {
   const navigate = useNavigate();
   const { forgotPassword, verifyForgotOtp, resetPassword } = useAuth();
   const [step, setStep] = useState(1);
@@ -96,13 +96,13 @@ const ForgotPassword = ({ isModal = false, onSwitchView }) => {
   return (
     <AuthLayout
       isModal={isModal}
-      heroTitle="Reset Access!"
+      onClose={onClose}
       title={STEP_TITLES[step]}
       subtitle={subtitle}
       steps={STEPS}
       currentStep={step}
       footer={
-        <AuthLink className="text-primary font-500 small-text" onClick={goToLogin}>
+        <AuthLink className="text-dark font-500 small-text" onClick={goToLogin}>
           Back to sign in
         </AuthLink>
       }

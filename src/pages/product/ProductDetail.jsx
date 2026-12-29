@@ -11,17 +11,15 @@ import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
 import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
-import EnquiryModal from '../../components/layout/generic/Enquiy';
-import SEO from '../../seo';
+import { showToast } from '../../components/common/Toast';
+import SEO from '../../seo/seoConfig';
 import { ProductSpecify } from './sections/FilterSection';
 
 import { getUsersApi } from '../../api';
-import { useCart, useProducts, useProductCategories, useUsers, normalizeUser } from '../../feature';
+import { useCart, useProducts, useProductCategories, useUsers, normalizeUser, useVendorConfig } from '../../feature';
 import { findVendorByMobile, matchBySlugOrId, matchesVendorRef, resolveImagePath, shareContent, slugify, unwrapUserList } from '../../utils';
 
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || '').trim();
-const isMagnifyEnabled = import.meta.env.VITE_MAGNIFY === 'true' || import.meta.env.VITE_MAGNIFY === true;
-const isPrice = String(import.meta.env.VITE_PRICE).toLowerCase() === 'true';
 
 const DEFAULT_IMAGES = ['Product1.jpg'];
 const SHARE_PLATFORMS = ['Facebook', 'WhatsApp', 'Instagram'];
@@ -78,8 +76,12 @@ const ProductDetail = () => {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, setIsCartOpen } = useCart();
   const { users } = useUsers();
+  const { flags } = useVendorConfig();
+  const isMagnifyEnabled = flags.MAGNIFY;
+  const isPrice = flags.PRICE;
+  const isSkeleton = flags.SKELETON;
   const { products, loading, getProducts, getProductById } = useProducts();
   const { productCategories, getProductCategories } = useProductCategories();
 
@@ -91,7 +93,6 @@ const ProductDetail = () => {
   const [activeDetailTab, setActiveDetailTab] = useState('specifications');
   const [selectedGrades, setSelectedGrades] = useState([0, 1]);
   const [zoomOrigin, setZoomOrigin] = useState(null);
-  const [isEnquiryOpen, setIsEnquiryOpen] = useState(false);
   const [isPackagingModalOpen, setIsPackagingModalOpen] = useState(false);
 
   const syncProductDetail = useCallback((force = false) => {
@@ -210,27 +211,12 @@ const ProductDetail = () => {
     [product]
   );
 
-  const enquiryItems = useMemo(
-    () =>
-      product
-        ? [
-          {
-            id: product.id || product._id || 1,
-            name: productName,
-            category: categoryName,
-            price: rawPrice,
-            quantity,
-            image: productImages[selectedImgIdx] || product.image,
-          },
-        ]
-        : [],
-    [product, productName, categoryName, rawPrice, quantity, productImages, selectedImgIdx]
-  );
-
   const handleAddToCart = useCallback(() => {
     if (!product) return;
     addToCart({
       id: product.id || product._id || Date.now(),
+      _id: product._id || null,
+      productId: product._id || product.id || null,
       name: productName,
       price: rawPrice,
       priceFormatted: priceText,
@@ -240,7 +226,14 @@ const ProductDetail = () => {
       color: selectedColor,
       quantity,
     });
+    showToast('Added to cart', 'success');
   }, [product, addToCart, productName, rawPrice, priceText, productImages, selectedImgIdx, categoryName, activeCategory, selectedColor, quantity]);
+
+  const handleBuyNow = useCallback(() => {
+    handleAddToCart();
+    setIsCartOpen(false);
+    navigate('/cart');
+  }, [handleAddToCart, setIsCartOpen, navigate]);
 
   const handleToggleGrade = useCallback((idx) => {
     setSelectedGrades((prev) => (prev.includes(idx) ? prev.filter((item) => item !== idx) : [...prev, idx]));
@@ -254,37 +247,35 @@ const ProductDetail = () => {
     [productSlug, productName]
   );
 
-  const handleEnquiryQty = useCallback((_, val) => setQuantity(Math.max(1, Number(val) || 1)), []);
+
 
   return (
     <>
       <SEO
         page="productDetail"
-        title={`${productName} | ${siteName}`}
-        description={product?.desc || product?.description || `Explore ${productName} by ${siteName}.`}
-        image={productImages[0]}
+        title={product ? (product.metaTitle || productName) : undefined}
+        description={product ? (product.metaDescription || product.shortDesc || product.desc || product.description || `Explore ${productName} by ${siteName}.`) : undefined}
+        image={product ? productImages[0] : undefined}
         path={`/product/${productSlug}`}
         type="product"
-        product={{
+        product={product ? {
           name: productName,
-          description: product?.desc || product?.description,
+          description: product.shortDesc || product.desc || product.description,
           images: productImages,
-          price: rawPrice,
-          currency: 'INR',
+          price: rawPrice > 0 ? rawPrice : undefined,
+          currency: product.currency || 'INR',
           stock: inStock ? stockCount : 0,
-          sku: product?.sku || `JM-${product?.id || id || '01'}`,
-          brand: product?.vendor || siteName,
-        }}
+          sku: product.sku || product.id || `JM-${id || '01'}`,
+          brand: product.vendor || siteName,
+        } : undefined}
         breadcrumbs={breadcrumbs}
       />
       <Banner title="Product Overview" desc={productName} breadcrumbs={breadcrumbs} />
 
       <Container>
         <div>
-          {loading && !product ? (
-            <div className="py-50">
-              <Skeleton variant="card" />
-            </div>
+          {isSkeleton || (loading && !product) ? (
+            <Skeleton variant="product-detail" />
           ) : (
             <>
               <div className="py-50 w-full grid-cols-2 sm-grid-cols-1 gap-12">
@@ -406,7 +397,7 @@ const ProductDetail = () => {
 
                   <div className="grid-cols-2 gap-12 w-80 mt-12">
                     <Button onClick={handleAddToCart} text="Add To Cart" version="v3" bg="tertiary" color="dark" />
-                    <Button onClick={() => setIsEnquiryOpen(true)} text="Buy It Now" version="v3" bg="primary" color="white" />
+                    <Button onClick={handleBuyNow} text="Buy It Now" version="v3" bg="primary" color="white" />
                   </div>
                 </div>
 
@@ -555,8 +546,6 @@ const ProductDetail = () => {
               <ProductSpecify currentProduct={product} />
             </>
           )}
-
-          <EnquiryModal isOpen={isEnquiryOpen} onClose={() => setIsEnquiryOpen(false)} cartItems={enquiryItems} onSetQuantity={handleEnquiryQty} />
 
           <Modal isOpen={isPackagingModalOpen} onClose={() => setIsPackagingModalOpen(false)} title="Packaging Demonstration" size="lg">
             <div className="rounded-10 overflow-hidden bg-dark">

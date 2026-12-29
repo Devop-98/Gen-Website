@@ -1,4 +1,5 @@
 import React from "react";
+import { useSearchParams } from "react-router-dom";
 import Icon from "../../components/common/Icon";
 import Image from "../../components/common/Image";
 import Button from "../../components/common/Button";
@@ -162,9 +163,6 @@ const SectionHeader = ({ title, subtitle, action }) => (
 );
 
 const AccountSection = React.memo(({ profile, resolvedAvatar, onDeletePhoto, onUpdateAccount, saving, fileInputRef }) => {
-    const [failedSrc, setFailedSrc] = React.useState("");
-    const avatarFailed = Boolean(resolvedAvatar) && failedSrc === resolvedAvatar;
-
     const accountFields = React.useMemo(
         () => toFields(ACCOUNT_FIELD_DEFS, { ...profile, roleName: profile.roleName || "Admin" }),
         [profile]
@@ -178,20 +176,13 @@ const AccountSection = React.memo(({ profile, resolvedAvatar, onDeletePhoto, onU
             />
             <div className="mt-8 bg-white p-15 rounded-5">
                 <div className="w-full h-200 rounded-5 overflow-hidden relative bg-forth border-ec flex items-center justify-center">
-                    {resolvedAvatar && !avatarFailed ? (
-                        <Image
-                            src={resolvedAvatar}
-                            alt={profile.fullname || "User Profile"}
-                            className="w-full h-full object-cover"
-                            referrerPolicy="no-referrer"
-                            onError={() => setFailedSrc(resolvedAvatar)}
-                        />
-                    ) : (
-                        <div className="flex flex-column items-center justify-center gap-6 text-gray">
-                            <Icon name="Users" width="42" height="42" stroke="#94a3b8" />
-                            <p className="mini-text text-gray font-400">No profile photo uploaded</p>
-                        </div>
-                    )}
+                    <Image
+                        src={resolvedAvatar}
+                        alt={profile.fullname || "User Profile"}
+                        fallbackIcon="Users"
+                        fallbackText="No profile photo uploaded"
+                        className="w-full h-full object-cover"
+                    />
                     <Button
                         icon="Upload"
                         type="button"
@@ -493,14 +484,24 @@ const ProfileSkeleton = React.memo(() => (
 ));
 ProfileSkeleton.displayName = "ProfileSkeleton";
 
+const VALID_PROFILE_TABS = new Set(["account", "address", "password"]);
+
 const Profile = () => {
+    const [searchParams] = useSearchParams();
     const { roles, getRoles, fetchRoles: fetchRolesList } = useRoles();
     const { users, resetPassword: resetPasswordUser, dispatch } = useUsers();
     const { user: authUser } = useAuth();
 
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
-    const [activeTab, setActiveTab] = React.useState("account");
+    const requestedTab = searchParams.get("tab");
+    const [activeTab, setActiveTab] = React.useState(() =>
+        VALID_PROFILE_TABS.has(requestedTab) ? requestedTab : "account"
+    );
+
+    React.useEffect(() => {
+        if (VALID_PROFILE_TABS.has(requestedTab)) setActiveTab(requestedTab);
+    }, [requestedTab]);
     const [previewImage, setPreviewImage] = React.useState("");
 
     const fileInputRef = React.useRef(null);

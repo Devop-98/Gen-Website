@@ -37,7 +37,7 @@ const DetailSection = React.memo(() => (
       className="mb-30"
     />
 
-    <div className="grid-cols-2 sm-grid-cols-1 gap-16">
+    <div className="grid-cols-2 sm-grid-cols-1 gap-12">
       {HIGHLIGHTS.map((item) => (
         <div key={item.title} className="bg-forth rounded-10 p-20 flex items-start gap-14">
           <div className="icon-lg bg-primary text-white rounded-8 flex-shrink-0">

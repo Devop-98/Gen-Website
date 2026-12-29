@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import Button from "../common/Button";
 import Icon from "../common/Icon";
 import { chatbotData } from "../../utils";
 
@@ -7,11 +8,11 @@ const Chatbot = React.memo(() => {
   const [isOpen, setIsOpen] = React.useState(false);
 
   return (
-    <div className="fixed z-99" style={{ bottom: "24px", right: "24px" }}>
+    <div className="fixed z-999" style={{ bottom: "24px", right: "10px" }}>
       {isOpen && (
         <div
           className="bg-white rounded-10 border-ec b-shadow mb-12 overflow-hidden"
-          style={{ width: "300px", maxWidth: "calc(100vw - 48px)" }}
+          style={{ width: "300px", maxWidth: "calc(100vw - 24px)" }}
         >
           <div className="bg-primary text-white px-16 py-12 flex items-center justify-between">
             <span className="small-text font-600">{chatbotData?.title || "Assistant"}</span>
@@ -44,15 +45,18 @@ const Chatbot = React.memo(() => {
         </div>
       )}
 
-      <button
-        type="button"
+      <Button
+        version="social3d"
+        className="bot"
         aria-label="Open Assistant"
+        tooltip={isOpen ? "Close Chat" : (chatbotData?.title || "Assistant")}
+        icon={isOpen ? "Close" : "Bot"}
+        iconWidth="20"
+        iconHeight="20"
+        iconStroke="#ffffff"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="rounded-full bg-primary text-white border-0 b-shadow flex items-center justify-center cursor-pointer"
-        style={{ width: "48px", height: "48px", marginLeft: "auto" }}
-      >
-        <Icon name={isOpen ? "Close" : "Bot"} width="20" height="20" stroke="var(--white)" />
-      </button>
+        style={{ marginLeft: "auto" }}
+      />
     </div>
   );
 });

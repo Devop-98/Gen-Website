@@ -6,53 +6,56 @@ import Icon from '../common/Icon';
 import NewsletterForm from '../forms/sections/NewsletterForm';
 
 import { showToast } from '../common/Toast';
+import { useVendorConfig } from '../../feature';
 import {
   sendEmail,
   footer,
   footerData,
-  configData,
   productsData,
   isVisible,
   getSocialLinks,
+  SOCIAL_HANDLES_CONFIG,
+  parseSocialArray,
+  formatVendorAddress,
   getItemSlug
 } from '../../utils';
-
-const footerConfig = configData?.Footer?.[0] || configData?.Footer || {};
-const socialLinks = getSocialLinks();
 
 const phoneVal = import.meta.env.VITE_PHONE?.trim();
 const emailVal = import.meta.env.VITE_EMAIL?.trim();
 const addressVal = import.meta.env.VITE_ADDRESS?.trim();
 const hoursVal = import.meta.env.VITE_WORKING_HOURS?.trim();
 
-const topBarFeatures = [
-  hoursVal && {
-    icon: 'Support',
-    title: 'Customer Support',
-    text: hoursVal
-  },
-  phoneVal && {
-    icon: 'Phone',
-    title: 'Call Us',
-    text: phoneVal.startsWith('+') ? phoneVal : `+91 ${phoneVal}`,
-    link: `tel:${phoneVal.replace(/[^\d+]/g, '')}`
-  },
-  emailVal && {
-    icon: 'Send',
-    title: 'Email Us',
-    text: emailVal,
-    link: `mailto:${emailVal}`
-  },
-  addressVal && {
-    icon: 'MapPin',
-    title: 'Distribution Hubs',
-    text: addressVal,
-    link: `https://maps.google.com/?q=${encodeURIComponent(addressVal)}`
-  }
-].filter(Boolean);
+const FooterTopBar = React.memo(({ show = true, vendorUser }) => {
+  const phone = vendorUser?.mobile || phoneVal;
+  const email = vendorUser?.email || emailVal;
+  const address = formatVendorAddress(vendorUser?.address) || addressVal;
+  const topBarFeatures = [
+    hoursVal && {
+      icon: 'Support',
+      title: 'Customer Support',
+      text: hoursVal
+    },
+    phone && {
+      icon: 'Phone',
+      title: 'Call Us',
+      text: phone.startsWith('+') ? phone : `+91 ${phone}`,
+      link: `tel:${phone.replace(/[^\d+]/g, '')}`
+    },
+    email && {
+      icon: 'Send',
+      title: 'Email Us',
+      text: email,
+      link: `mailto:${email}`
+    },
+    address && {
+      icon: 'MapPin',
+      title: 'Distribution Hubs',
+      text: address,
+      link: `https://maps.google.com/?q=${encodeURIComponent(address)}`
+    }
+  ].filter(Boolean);
 
-const FooterTopBar = React.memo(() => {
-  if (!isVisible(footerConfig.FooterTopBar) || !topBarFeatures?.length) return null;
+  if (!isVisible(show) || !topBarFeatures?.length) return null;
 
   return (
     <div className={`grid-cols-${topBarFeatures.length} sm-grid-cols-1 gap-12 mb-20`}>
@@ -69,7 +72,7 @@ const FooterTopBar = React.memo(() => {
               <Icon name={item.icon} width="16" height="16" stroke="var(--dark)" />
             </div>
             <div className="w-80">
-              <h6 className="headmini-text text-dark font-500">{item.title}</h6>
+              <h3 className="headmini-text text-dark font-500">{item.title}</h3>
               <p className="mini-text text-gray font-500">{item.text}</p>
             </div>
           </>
@@ -124,15 +127,15 @@ const FooterNewsletter = React.memo(
           <p className="mini-text text-gray font-400 mt-6">
             {d.prefix}
             {d.termsUrl?.startsWith('/') ? (
-              <Link to={d.termsUrl} className="mini-text text-dark">{d.termsLabel}</Link>
+              <Link to={d.termsUrl} className="mini-text text-dark underline">{d.termsLabel}</Link>
             ) : (
-              <a href={d.termsUrl || '#'} className="mini-text text-dark">{d.termsLabel}</a>
+              <a href={d.termsUrl || '#'} className="mini-text text-dark underline">{d.termsLabel}</a>
             )}
             {d.middle}
             {d.privacyUrl?.startsWith('/') ? (
-              <Link to={d.privacyUrl} className="mini-text text-dark">{d.privacyLabel}</Link>
+              <Link to={d.privacyUrl} className="mini-text text-dark underline">{d.privacyLabel}</Link>
             ) : (
-              <a href={d.privacyUrl || '#'} className="mini-text text-dark">{d.privacyLabel}</a>
+              <a href={d.privacyUrl || '#'} className="mini-text text-dark underline">{d.privacyLabel}</a>
             )}
             {d.suffix}
           </p>
@@ -180,8 +183,18 @@ const FooterNavigation = React.memo(({ columns }) => {
   );
 });
 
-const FooterSocials = React.memo(() => {
-  if (!isVisible(footerConfig.FooterSocial) || !socialLinks?.length) return null;
+const FooterSocials = React.memo(({ show = true, vendorUser }) => {
+  const socialLinks = React.useMemo(() => {
+    const parsed = parseSocialArray(vendorUser?.social);
+    const live = SOCIAL_HANDLES_CONFIG.reduce((acc, cfg) => {
+      const val = String(parsed[cfg.key] || '').trim();
+      if (val) acc.push({ id: cfg.key, icon: cfg.icon, url: cfg.getHref(val) });
+      return acc;
+    }, []);
+    return live.length ? live : getSocialLinks();
+  }, [vendorUser]);
+
+  if (!isVisible(show) || !socialLinks?.length) return null;
 
   return (
     <div className="flex items-center gap-12 pt-16">
@@ -205,17 +218,17 @@ const FooterSocials = React.memo(() => {
 });
 const FooterSocial = FooterSocials;
 
-const FooterBottomBar = React.memo(({ bottom }) => {
-  if (!isVisible(footerConfig.FooterBottomBar) || !bottom) return null;
+const FooterBottomBar = React.memo(({ bottom, show = true, showSocial = true, vendorUser }) => {
+  if (!isVisible(show) || !bottom) return null;
 
-  const siteName = import.meta.env.VITE_SITE_NAME;
+  const siteName = vendorUser?.fullname || vendorUser?.name || import.meta.env.VITE_SITE_NAME;
   const copyright = siteName
     ? `© ${new Date().getFullYear()} ${siteName}. All rights reserved.`
     : bottom.copyright;
 
   return (
     <div className="bordh">
-      <FooterSocials />
+      <FooterSocials show={showSocial} vendorUser={vendorUser} />
       <div className="flex sm-grid-cols-1 items-center justify-between pt-12">
         <p className="mini-text text-gray">{copyright}</p>
         {bottom.legalLinks && (
@@ -239,6 +252,7 @@ const FooterBottomBar = React.memo(({ bottom }) => {
 });
 
 const Footer = () => {
+  const { vendorUser, flags } = useVendorConfig();
   const { newsletter, columns, bottom } = footerData || footer || {};
   const [email, setEmail] = React.useState('');
   const [isSubscribed, setIsSubscribed] = React.useState(false);
@@ -323,7 +337,7 @@ const Footer = () => {
   return (
     <Container style={{ background: 'var(--forth)' }}>
       <div className="py-30 w-full">
-        <FooterTopBar />
+        <FooterTopBar show={flags.FOOT_ADDRESS} vendorUser={vendorUser} />
 
         <div className="flex sm-grid-cols-1 justify-between gap-12 w-full py-20">
           <FooterNewsletter
@@ -336,7 +350,12 @@ const Footer = () => {
           <FooterNavigation columns={resolvedColumns} />
         </div>
 
-        <FooterBottomBar bottom={bottom} />
+        <FooterBottomBar
+          bottom={bottom}
+          show={flags.FOOT_BOTTOM}
+          showSocial={flags.FOOT_SOCIAL}
+          vendorUser={vendorUser}
+        />
       </div>
     </Container>
   );

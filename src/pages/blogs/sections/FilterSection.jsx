@@ -8,7 +8,7 @@ import Skeleton from '../../../components/common/Skeleton';
 import Fields from '../../../components/forms/Fields';
 import CardLayout from '../../../components/layout/sections/CardLayout';
 import { getUsersApi } from '../../../api';
-import { useBlogs, useBlogCategories, useUsers, normalizeUser } from '../../../feature';
+import { useBlogs, useBlogCategories, useUsers, normalizeUser, useVendorConfig } from '../../../feature';
 import { findVendorByMobile, formatDate, matchesVendorRef, resolveImagePath, slugify, unwrapUserList } from '../../../utils';
 
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || '').trim();
@@ -101,6 +101,8 @@ const FilterSection = React.memo(({ sidebarOnly = false, excludeBlogId, onBlogCl
   const [apiVendorUser, setApiVendorUser] = React.useState(null);
 
   const { users } = useUsers();
+  const { flags } = useVendorConfig();
+  const isSkeleton = flags.SKELETON;
   const { blogs, loading, getBlogs } = useBlogs();
   const { blogCategories, getBlogCategories } = useBlogCategories();
 
@@ -244,7 +246,7 @@ const FilterSection = React.memo(({ sidebarOnly = false, excludeBlogId, onBlogCl
             </div>
           )}
 
-          {loading && !activeBlogs.length ? (
+          {isSkeleton || (loading && !activeBlogs.length) ? (
             <div className="grid-cols-1 gap-20">
               {[1, 2].map((n) => <Skeleton key={n} variant="card" />)}
             </div>

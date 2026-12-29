@@ -6,21 +6,23 @@ import FormBuilder from '../../../components/forms/FormBuilder';
 import Heading from '../../../components/layout/generic/Heading';
 import { showToast } from '../../../components/common/Toast';
 
-import { getUsersApi } from '../../../api';
-import { useUsers, normalizeUser } from '../../../feature';
+import { getUsersApi, createLeadApi } from '../../../api';
+import { useUsers, normalizeUser, useVendorConfig } from '../../../feature';
 import {
+  buildLeadMeta,
   findVendorByMobile,
   formatVendorAddress,
   parseSocialArray,
   sendEmail,
   unwrapUserList,
+  useCurrentUser,
 } from '../../../utils';
 
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || '').trim();
 
-const ENQUIRY_FIELDS = [
+const BASE_ENQUIRY_FIELDS = [
   { name: 'name', label: 'Name', type: 'text', placeholder: 'Enter your name', validation: { required: true } },
-  { name: 'email', label: 'Email', type: 'email', placeholder: 'Enter your email', validation: { required: true } },
+  { name: 'email', label: 'Email', type: 'email', placeholder: 'Enter your email', validation: { required: true, email: true } },
   { name: 'phone', label: 'Phone Number', type: 'tel', placeholder: 'Enter your phone number', validation: { required: true } },
   { name: 'message', label: 'Your message', type: 'textarea', placeholder: 'Tell us about your project or inquiry...', style: { width: '97%' } },
 ];
@@ -47,13 +49,33 @@ ContactItem.displayName = 'ContactItem';
 
 const DetailSection = memo(() => {
   const { users } = useUsers();
+  const { user: currentUser } = useCurrentUser();
+  const { flags } = useVendorConfig();
+  const isSkeleton = flags.SKELETON;
   const [apiVendorUser, setApiVendorUser] = useState(null);
   const [loadingVendor, setLoadingVendor] = useState(Boolean(VENDOR_MOBILE));
+  const [submitting, setSubmitting] = useState(false);
   const [formKey, setFormKey] = useState(0);
 
   const vendorUser = useMemo(
     () => (VENDOR_MOBILE ? findVendorByMobile([...(apiVendorUser ? [apiVendorUser] : []), ...(users || [])], VENDOR_MOBILE) : null),
     [apiVendorUser, users]
+  );
+
+  const enquiryFields = useMemo(
+    () =>
+      BASE_ENQUIRY_FIELDS.map((field) => ({
+        ...field,
+        defaultValue:
+          field.name === 'name'
+            ? currentUser?.fullname || currentUser?.name || ''
+            : field.name === 'email'
+              ? currentUser?.email || ''
+              : field.name === 'phone'
+                ? currentUser?.mobile || ''
+                : '',
+      })),
+    [currentUser?.fullname, currentUser?.name, currentUser?.email, currentUser?.mobile]
   );
 
   const fetchVendor = useCallback((force = false) => {
@@ -70,7 +92,7 @@ const DetailSection = memo(() => {
         const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
         if (found) setApiVendorUser(found);
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoadingVendor(false));
   }, [vendorUser]);
 
@@ -121,22 +143,42 @@ const DetailSection = memo(() => {
   }, [vendorUser]);
 
   const handleFormSubmit = useCallback(async (data) => {
-    setFormKey((prev) => prev + 1);
-    showToast('Thank you! Your enquiry has been submitted successfully.', 'success');
-    const messageLines = ENQUIRY_FIELDS.map((f) => (data[f.name] ? `${f.label}: ${data[f.name]}` : null))
-      .filter(Boolean)
-      .join('\n');
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      await sendEmail(data, 'New Product Enquiry', messageLines);
+      const payload = {
+        category: 'enquiry',
+        type: 'enquiry',
+        name: String(data.name || '').trim(),
+        fullname: String(data.name || '').trim(),
+        email: String(data.email || '').trim(),
+        mobile: String(data.phone || '').trim(),
+        description: String(data.message || '').trim(),
+        notes: String(data.message || '').trim(),
+        ...buildLeadMeta({ vendorUser, vendorMobile: VENDOR_MOBILE, currentUser }),
+      };
+      await createLeadApi(payload, { website: true });
+      window.dispatchEvent(new CustomEvent('api-mutation-completed'));
+      setFormKey((prev) => prev + 1);
+      showToast('Thank you! Your enquiry has been submitted successfully.', 'success');
+
+      const messageLines = BASE_ENQUIRY_FIELDS.map((f) => (data[f.name] ? `${f.label}: ${data[f.name]}` : null))
+        .filter(Boolean)
+        .join('\n');
+      sendEmail(data, 'New Product Enquiry', messageLines).catch((err) => {
+        console.error('Enquiry email delivery issue:', err);
+      });
     } catch (err) {
-      console.error('Enquiry email delivery issue:', err);
+      showToast(err?.message || 'Could not submit enquiry. Please try again.', 'error');
+    } finally {
+      setSubmitting(false);
     }
-  }, []);
+  }, [submitting, vendorUser, currentUser]);
 
   const businessName = vendorUser?.fullname || vendorUser?.name || import.meta.env.VITE_SITE_NAME || 'Jubilant Metal And Alloys';
 
   return (
-    <div className="flex sm-grid-cols-1 items-start gap-12 py-60">
+    <div className="flex sm-grid-cols-1 items-start w-full gap-12 py-60">
       <div className="w-60 sm-w-full pr-20 sm-pr-1 bordr">
         <Heading
           version="v2"
@@ -151,11 +193,11 @@ const DetailSection = memo(() => {
           <FormBuilder
             key={formKey}
             version="2"
-            fields={ENQUIRY_FIELDS}
+            fields={enquiryFields}
             onSubmit={handleFormSubmit}
             submitType="json"
             col="1"
-            submitText="Submit Enquiry"
+            submitText={submitting ? 'Submitting...' : 'Submit Enquiry'}
             buttonVersion="v1"
             buttonBg="dark"
             buttonClassName="flex items-center justify-start mt-20"
@@ -172,7 +214,7 @@ const DetailSection = memo(() => {
           className="mb-20"
         />
 
-        {loadingVendor && !vendorUser ? (
+        {isSkeleton || (loadingVendor && !vendorUser) ? (
           <Skeleton variant="array-text" count={5} height="48px" className="mt-20" />
         ) : (
           <div className="grid-cols-1 gap-12 mt-20">

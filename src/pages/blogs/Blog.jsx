@@ -3,7 +3,8 @@ import LazySection from '../../components/common/LazySection';
 import Container from '../../components/common/Container';
 import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
-import SEO from '../../seo';
+import SEO from '../../seo/seoConfig';
+import { useVendorConfig } from '../../feature';
 import { carpetPatchBanner } from '../../utils';
 
 const FilterSection = lazy(() => import('./sections/FilterSection'));
@@ -24,27 +25,44 @@ const PATCH_STYLE = {
 
 const patchFallback = (
   <Container className="relative z-10" style={PATCH_STYLE}>
-    <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />
+    <Skeleton variant="patch" />
   </Container>
 );
 
-const Blog = () => (
-  <>
-    <SEO page="blog" breadcrumbs={BREADCRUMBS} />
-    <Banner title="News & Articles" desc="News & Media" breadcrumbs={BREADCRUMBS} />
-    <Container>
-      <Suspense fallback={<Skeleton variant="supplier" count={4} className="py-40" imageHeight="220px" />}>
-        <FilterSection />
-      </Suspense>
-    </Container>
-    <LazySection placeholderHeight="300px" placeholder={patchFallback}>
-      <Suspense fallback={patchFallback}>
-        <Container className="relative z-10" style={PATCH_STYLE}>
-          <PatchSection />
-        </Container>
-      </Suspense>
-    </LazySection>
-  </>
+const patchSkeleton = (
+  <Container className="relative z-10" style={{ background: 'var(--forth)', borderTop: '1px solid #e2e8f0' }}>
+    <Skeleton variant="patch" />
+  </Container>
 );
+
+const Blog = () => {
+  const { flags } = useVendorConfig();
+  return (
+    <>
+      <SEO page="blog" breadcrumbs={BREADCRUMBS} />
+      <Banner title="News & Articles" desc="News & Media" breadcrumbs={BREADCRUMBS} />
+      <Container>
+        <Suspense fallback={<Skeleton variant="blog-list" count={4} />}>
+          {flags.SKELETON ? (
+            <Skeleton variant="blog-list" count={4} />
+          ) : (
+            <FilterSection />
+          )}
+        </Suspense>
+      </Container>
+      {flags.SKELETON ? (
+        patchSkeleton
+      ) : (
+        <LazySection placeholderHeight="300px" placeholder={patchFallback}>
+          <Suspense fallback={patchFallback}>
+            <Container className="relative z-10" style={PATCH_STYLE}>
+              <PatchSection />
+            </Container>
+          </Suspense>
+        </LazySection>
+      )}
+    </>
+  );
+};
 
 export default memo(Blog);

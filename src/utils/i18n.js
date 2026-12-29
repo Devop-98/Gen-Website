@@ -23,55 +23,39 @@ export const ALL_LANGUAGES = [
   { code: "ja", name: "Japanese", nativeName: "日本語", flag: "JA" },
 ];
 
+const isValidLang = (code) => ALL_LANGUAGES.some((l) => l.code === code);
+
 export const getSavedLanguage = () => {
   if (typeof window === "undefined") return "en";
-
   const match = document.cookie.match(/googtrans=\/en\/([^;]+)/);
   const saved = match?.[1] || localStorage.getItem("i18nextLng") || "en";
-
-  return ALL_LANGUAGES.some(({ code }) => code === saved) ? saved : "en";
+  return isValidLang(saved) ? saved : "en";
 };
 
-export const changeWebsiteLanguage = (code = "en") => {
-  if (typeof window === "undefined") return;
+const syncGoogTransCookie = (code) => {
+  const val = code === "en" ? "" : `/en/${code}`;
+  const exp = code === "en" ? "; expires=Thu, 01 Jan 1970 00:00:00 GMT" : "";
+  document.cookie = `googtrans=${val}; path=/${exp}`;
+  document.cookie = `googtrans=${val}; path=/${exp}; domain=${location.hostname}`;
+  document.cookie = `googtrans=${val}; path=/${exp}; domain=.${location.hostname}`;
+};
 
-  if (!ALL_LANGUAGES.some((lang) => lang.code === code)) return;
-
-  const cookie = code === "en" ? "" : `/en/${code}`;
-  const expires =
-    code === "en" ? "; expires=Thu, 01 Jan 1970 00:00:00 GMT" : "";
-
-  document.cookie = `googtrans=${cookie}; path=/${expires}`;
-  document.cookie = `googtrans=${cookie}; path=/${expires}; domain=${location.hostname}`;
-
-  localStorage.setItem("i18nextLng", code);
-  i18n.changeLanguage(code);
-
-  if (code !== "en") {
-    initGoogleTranslate();
-  }
-
-  if (select) {
-    select.value = code;
-    select.dispatchEvent(new Event("change"));
-  } else {
-    location.reload();
-  }
+const applyGoogleCombo = (code) => {
+  const select = document.querySelector(".goog-te-combo");
+  if (!select) return false;
+  select.value = code === "en" ? "" : code;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
 };
 
 export const initGoogleTranslate = () => {
-  if (
-    typeof window === "undefined" ||
-    document.getElementById("google-translate-script")
-  )
-    return;
+  if (typeof window === "undefined" || document.getElementById("google-translate-script")) return;
 
   window.googleTranslateElementInit = () => {
     if (!window.google?.translate?.TranslateElement) return;
-
     new window.google.translate.TranslateElement(
       { pageLanguage: "en", autoDisplay: false },
-      "google_translate_element",
+      "google_translate_element"
     );
   };
 
@@ -82,10 +66,43 @@ export const initGoogleTranslate = () => {
 
   const script = document.createElement("script");
   script.id = "google-translate-script";
-  script.src =
-    "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+  script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
   script.async = true;
   document.body.appendChild(script);
+};
+
+let comboTimer = null;
+
+export const changeWebsiteLanguage = (code = "en") => {
+  if (typeof window === "undefined" || !isValidLang(code)) return;
+  const prev = getSavedLanguage();
+
+  syncGoogTransCookie(code);
+  localStorage.setItem("i18nextLng", code);
+  i18n.changeLanguage(code);
+  document.documentElement.lang = code;
+  window.dispatchEvent(new CustomEvent("language-changed", { detail: code }));
+
+  if (comboTimer) {
+    window.clearInterval(comboTimer);
+    comboTimer = null;
+  }
+
+  if (code === "en") {
+    if (prev !== "en") location.reload();
+    return;
+  }
+
+  if (applyGoogleCombo(code)) return;
+
+  initGoogleTranslate();
+  let tries = 0;
+  comboTimer = window.setInterval(() => {
+    if (applyGoogleCombo(code) || ++tries >= 30) {
+      window.clearInterval(comboTimer);
+      comboTimer = null;
+    }
+  }, 150);
 };
 
 i18n
@@ -94,21 +111,13 @@ i18n
   .init({
     lng: getSavedLanguage(),
     fallbackLng: "en",
-    supportedLngs: ALL_LANGUAGES.map(({ code }) => code),
-    detection: {
-      order: ["localStorage", "navigator"],
-      caches: ["localStorage"],
-    },
-    interpolation: {
-      escapeValue: false,
-    },
+    supportedLngs: ALL_LANGUAGES.map((l) => l.code),
+    detection: { order: ["localStorage", "navigator"], caches: ["localStorage"] },
+    interpolation: { escapeValue: false },
   });
 
-if (typeof window !== "undefined") {
-  const saved = getSavedLanguage();
-  if (saved && saved !== "en") {
-    initGoogleTranslate();
-  }
+if (typeof window !== "undefined" && getSavedLanguage() !== "en") {
+  initGoogleTranslate();
 }
 
 export default i18n;

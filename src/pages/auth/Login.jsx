@@ -42,19 +42,19 @@ const Login = ({ isModal = false, onClose, onSwitchView, onSuccess }) => {
   return (
     <AuthLayout
       isModal={isModal}
-      title="Welcome Back!"
-      subtitle={
-        <>
-          Don&apos;t have an account?{" "}
-          <AuthLink onClick={() => switchTo("register")}>Create a new account now.</AuthLink>
-          <br />
-          It&apos;s FREE! Takes less than a minute.
-        </>
-      }
+      onClose={onClose}
+      title="Welcome back"
+      subtitle="Please enter your details."
       footer={
-        <p className="text-center font-400 small-text text-gray capitalize">
-          Forget password <AuthLink className="text-dark" onClick={() => switchTo("forgot")}>Click here</AuthLink>
-        </p>
+        <div className="grid-cols-1 gap-8">
+          <p className="font-400 mini-text text-gray">
+            Forgot password? <AuthLink onClick={() => switchTo("forgot")}>Click here</AuthLink>
+          </p>
+          <p className="font-400 small-text text-gray">
+            Don&apos;t have an account?{" "}
+            <AuthLink onClick={() => switchTo("register")}>Sign up</AuthLink>
+          </p>
+        </div>
       }
     >
       <FormBuilder

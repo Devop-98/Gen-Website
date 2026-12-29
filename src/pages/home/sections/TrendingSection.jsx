@@ -8,7 +8,7 @@ import { slugify } from '../../../utils';
 
 const TrendingSection = () => {
   const navigate = useNavigate();
-  const { activeProducts, productsLoading } = useVendorCatalog({ withProducts: true });
+  const { activeProducts, productsLoading, isSkeleton } = useVendorCatalog({ withProducts: true });
 
   const trendingProducts = useMemo(() => {
     const flagged = activeProducts.filter((item) => item.trending);
@@ -19,16 +19,16 @@ const TrendingSection = () => {
     navigate(`/product/${slugify(item.name) || item.id || item._id}`, { state: { product: item } });
   }, [navigate]);
 
-  if (!productsLoading && !trendingProducts.length) return null;
+  if (!isSkeleton && !productsLoading && !trendingProducts.length) return null;
+
+  if (isSkeleton || (productsLoading && !trendingProducts.length)) {
+    return <Skeleton variant="trending" count={5} />;
+  }
 
   return (
     <div className="w-full py-50 sm-py-20">
       <Heading version="v2" tag="BEST SELLING PRODUCTS" title="Featured Products & Engineering Solutions" actionText="View All Products" actionLink="/product" />
-      {productsLoading && !trendingProducts.length ? (
-        <Skeleton variant="array-card" count={4} className="mt-20" imageHeight="240px" />
-      ) : (
-        <CardLayout version="slide" cardVersion="feature" className="mt-20" items={trendingProducts} onSelect={handleSelect} />
-      )}
+      <CardLayout version="slide" cardVersion="feature" className="mt-20" items={trendingProducts} onSelect={handleSelect} />
     </div>
   );
 };

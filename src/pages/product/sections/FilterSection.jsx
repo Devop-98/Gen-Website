@@ -7,8 +7,8 @@ import Modal from '../../../components/common/Modal';
 import Skeleton from '../../../components/common/Skeleton';
 import ProductCard from '../../../components/layout/sections/CardLayout';
 import { getUsersApi } from '../../../api';
-import { useProducts, useProductCategories, useUsers, normalizeUser } from '../../../feature';
-import { findVendorByMobile, matchesVendorRef, slugify, unwrapUserList } from '../../../utils';
+import { useProducts, useProductCategories, useUsers, normalizeUser, useVendorConfig } from '../../../feature';
+import { findVendorByMobile, getStickyTop, matchesVendorRef, slugify, unwrapUserList } from '../../../utils';
 
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || '').trim();
 
@@ -199,6 +199,8 @@ const FilterSection = ({ showSpecify = false }) => {
   const [apiVendorUser, setApiVendorUser] = React.useState(null);
 
   const { users } = useUsers();
+  const { flags } = useVendorConfig();
+  const isSkeleton = flags.SKELETON;
   const { products, loading, getProducts } = useProducts();
   const { productCategories, getProductCategories } = useProductCategories();
 
@@ -416,7 +418,7 @@ const FilterSection = ({ showSpecify = false }) => {
   };
 
   return (
-    <>
+    <div>
       <div className="w-full py-40">
         <FilterTopBar
           isFilterVisible={isFilterVisible}
@@ -431,13 +433,13 @@ const FilterSection = ({ showSpecify = false }) => {
 
         <div className="mt-30 flex sm-grid-cols-1 items-start gap-12">
           {isFilterVisible && (
-            <div className="w-20 sm-hidden overflow-auto h-550 sticky" style={{ top: '20%' }}>
+            <div className="w-20 sm-hidden overflow-auto h-550 sticky" style={{ top: getStickyTop(flags) }}>
               <FilterSidebarContent {...filterProps} />
             </div>
           )}
 
           <div className={isFilterVisible ? 'w-80 sm-w-full' : 'w-full'}>
-            {loading && !activeProducts.length ? (
+            {isSkeleton || (loading && !activeProducts.length) ? (
               <div className={`${isFilterVisible ? 'grid-cols-4' : 'grid-cols-5'} sm-grid-cols-2 gap-12`}>
                 {[1, 2, 3, 4].map((n) => (
                   <Skeleton key={n} variant="card" />
@@ -494,7 +496,7 @@ const FilterSection = ({ showSpecify = false }) => {
       </div>
 
       {showSpecify && <ProductSpecify />}
-    </>
+    </div>
   );
 };
 

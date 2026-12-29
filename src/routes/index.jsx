@@ -17,6 +17,7 @@ const Terms = React.lazy(() => import('../pages/content/Terms'));
 const Privacy = React.lazy(() => import('../pages/content/Privacy'));
 const Faq = React.lazy(() => import('../pages/content/Faq'));
 const Category = React.lazy(() => import('../pages/category/Category'));
+const Cart = React.lazy(() => import('../pages/cart/Cart'));
 const Profile = React.lazy(() => import('../pages/auth/Profile'));
 
 function AppRoutes() {
@@ -71,6 +72,7 @@ function AppRoutes() {
                         <Route path="faq" element={<Faq />} />
                         <Route path="terms" element={<Terms />} />
                         <Route path="privacy" element={<Privacy />} />
+                        <Route path="cart" element={<Cart />} />
                         <Route path="profile" element={<Profile />} />
                         <Route path="profie" element={<Navigate to="/profile" replace />} />
                         <Route path="home" element={<Navigate to="/" replace />} />

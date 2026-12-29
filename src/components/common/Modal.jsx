@@ -25,6 +25,8 @@ export const Modal = React.memo(
         type = "modal",
         placement = "left",
         bodyHeight,
+        hideHeader = false,
+        bodyPadding = true,
     }) => {
         const [localIsOpen, setLocalIsOpen] = React.useState(false);
 
@@ -103,21 +105,23 @@ export const Modal = React.memo(
 
                         <div className={cardClass} style={sizeStyle}>
                             {/* Modal Header */}
-                            <div className="flex items-center justify-between bordb px-14 py-10 sticky top-0 left-0 bg-white z-99">
-                                <h3 className="mid-text font-500 text-dark">
-                                    {title}
-                                </h3>
-                                <Button
-                                    onClick={handleClose}
-                                    version="icon"
-                                    bg="light-danger"
-                                    color="danger"
-                                    className="center-div cursor-pointer border-0"
-                                    aria-label="Close modal"
-                                >
-                                    <Icon name="Close" width="20" height="20" />
-                                </Button>
-                            </div>
+                            {!hideHeader && (
+                                <div className="flex items-center justify-between bordb px-14 py-10 sticky top-0 left-0 bg-white z-99">
+                                    <h3 className="mid-text font-500 text-dark">
+                                        {title}
+                                    </h3>
+                                    <Button
+                                        onClick={handleClose}
+                                        version="icon"
+                                        bg="light-danger"
+                                        color="danger"
+                                        className="center-div cursor-pointer border-0"
+                                        aria-label="Close modal"
+                                    >
+                                        <Icon name="Close" width="20" height="20" />
+                                    </Button>
+                                </div>
+                            )}
 
                             {/* Modal Body */}
                             <div
@@ -127,11 +131,11 @@ export const Modal = React.memo(
                                         ? { height: footer !== null ? "calc(100vh)" : "calc(100vh - 60px)" }
                                         : {
                                             height: bodyHeight || "auto",
-                                            maxHeight: bodyHeight ? undefined : "70vh",
+                                            maxHeight: bodyHeight ? undefined : (hideHeader ? "88vh" : "70vh"),
                                         }
                                 }
                             >
-                                <div className="px-20 py-10">{children}</div>
+                                <div className={bodyPadding ? "px-20 py-10" : "p-0"}>{children}</div>
 
                                 {/* Modal Footer */}
                                 {footer !== null && (

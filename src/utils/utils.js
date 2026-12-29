@@ -1,6 +1,6 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import { configData, cmsData } from "./apiData";
+import { cmsData } from "./apiData";
 import { resolveImagePath } from "./imageResolver";
 import { formatDate } from "./formatDate";
 
@@ -71,13 +71,32 @@ export const getNestedValue = (obj, path, fallback = undefined) => {
   return curr !== undefined ? curr : fallback;
 };
 
-export const getStickyTop = (config = configData) => {
-  const headerConfig = Array.isArray(config?.Header)
-    ? config.Header[0]
-    : config?.Header;
-  return headerConfig?.HeaderTopBar && headerConfig?.HeaderBottomBar
-    ? "24%"
-    : "20%";
+export const getStickyTop = (flags = {}) => {
+  const top = flags?.HEAD_TOP ?? flags?.Header_Top ?? flags?.HeaderTopBar;
+  const bottom = flags?.HEAD_BOTTOM ?? flags?.Header_Bottom ?? flags?.HeaderBottomBar ?? true;
+  return top && bottom ? "24%" : "20%";
+};
+
+export const parseVendorFlags = (vendorUser) => {
+  const cfg = parseVendorConfig(vendorUser?.config);
+  const readFlag = (keys, fallback) => {
+    for (const k of keys) {
+      if (cfg[k] !== undefined) return Boolean(cfg[k]);
+    }
+    return fallback;
+  };
+  return {
+    PRIVACY: readFlag(["PRIVACY", "Privacy"], false),
+    SKELETON: readFlag(["SKELETON", "Skeleton"], false),
+    MAGNIFY: readFlag(["MAGNIFY", "Magnify"], true),
+    PRICE: readFlag(["PRICE", "Price"], true),
+    HEAD_TOP: readFlag(["HEAD_TOP", "Header_Top", "HeaderTopBar"], false),
+    HEAD_BOTTOM: readFlag(["HEAD_BOTTOM", "Header_Bottom", "HeaderBottomBar"], true),
+    HEAD_STICKY: readFlag(["HEAD_STICKY", "Header_Fixed", "Header_Sticky", "HeaderSticky"], true),
+    FOOT_ADDRESS: readFlag(["FOOT_ADDRESS", "Footer_Top", "FooterTopBar"], true),
+    FOOT_SOCIAL: readFlag(["FOOT_SOCIAL", "Footer_Social", "FooterSocial"], true),
+    FOOT_BOTTOM: readFlag(["FOOT_BOTTOM", "Footer_Bottom", "FooterBottomBar"], true),
+  };
 };
 
 export const getItemSlug = (item) => {
@@ -916,4 +935,45 @@ export const buildDynamicMegaMenu = (categoriesList = [], productsList = [], res
   });
 
   return menu;
+};
+
+/** Returns an array of non-empty formatted addresses from user profile data. */
+export const extractUserAddresses = (addr) => {
+  if (!addr) return [];
+  if (Array.isArray(addr)) return addr.flatMap((item) => extractUserAddresses(item)).filter(Boolean);
+  if (typeof addr === "string") {
+    const trimmed = addr.trim();
+    if (!trimmed) return [];
+    if ((trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]"))) {
+      try {
+        return extractUserAddresses(JSON.parse(trimmed));
+      } catch {
+        return [trimmed];
+      }
+    }
+    return [trimmed];
+  }
+  if (typeof addr === "object") {
+    const formatted = [addr.street || addr.line1, addr.apt || addr.line2, addr.city, addr.state, addr.pincode || addr.postalCode || addr.zip]
+      .map((s) => String(s || "").trim())
+      .filter(Boolean)
+      .join(", ");
+    return formatted ? [formatted] : [];
+  }
+  return [];
+};
+
+/** Formats stored user/profile address (string, JSON string, array, or { street, apt, city, state, pincode } object). */
+export const extractUserAddress = (addr) => extractUserAddresses(addr)[0] || "";
+
+/** Builds vendor & creator attribution fields shared by public enquiry and product order lead payloads. */
+export const buildLeadMeta = ({ vendorUser, vendorMobile, currentUser } = {}) => {
+  const vendorId = vendorUser?._id || vendorUser?.id || "";
+  const createdBy = currentUser?._id || currentUser?.id || "";
+  const mobile = String(vendorMobile || vendorUser?.mobile || "").trim();
+  return {
+    ...(mobile ? { clientKey: mobile, vendorMobile: mobile } : {}),
+    ...(vendorId ? { vendorBy: vendorId } : {}),
+    ...(createdBy ? { createdBy } : {}),
+  };
 };

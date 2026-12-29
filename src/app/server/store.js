@@ -4,7 +4,7 @@ import { apiSlice } from "../../api/apiSlice.js";
 import { featureReducers } from "../../feature/index.js";
 
 export const createStore = (preloadedState) => {
-  const store = configureStore({
+  const nextStore = configureStore({
     reducer: {
       [apiSlice.reducerPath]: apiSlice.reducer,
       ...featureReducers,
@@ -15,13 +15,19 @@ export const createStore = (preloadedState) => {
     devTools: import.meta.env.DEV,
   });
 
-  return store;
+  return nextStore;
 };
 
-// Main application store
-export const store = createStore();
+let preloadedState;
+export let hasSsrPreloadedState = false;
+if (typeof window !== "undefined" && window.__INITIAL_STATE__) {
+  preloadedState = window.__INITIAL_STATE__;
+  hasSsrPreloadedState = true;
+  delete window.__INITIAL_STATE__;
+}
 
-// Enable focus and reconnect refetching
+export const store = createStore(preloadedState);
+
 setupListeners(store.dispatch);
 
 export default store;

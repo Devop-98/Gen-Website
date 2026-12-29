@@ -23,7 +23,7 @@ const STEP_FIELDS = {
   ],
 };
 
-const Register = ({ isModal = false, onSwitchView }) => {
+const Register = ({ isModal = false, onClose, onSwitchView }) => {
   const navigate = useNavigate();
   const { register, loading } = useAuth();
   const { roles, getRoles } = useRoles();
@@ -84,14 +84,15 @@ const Register = ({ isModal = false, onSwitchView }) => {
   return (
     <AuthLayout
       isModal={isModal}
-      heroTitle="Join Meta!"
+      onClose={onClose}
       title="Create Account"
       steps={STEPS}
       currentStep={step}
-      subtitle={
-        <>
-          Already have an account? <AuthLink onClick={goToLogin}>Sign in now.</AuthLink>
-        </>
+      subtitle="Please fill in your details to get started."
+      footer={
+        <p className="font-400 small-text text-gray">
+          Already have an account? <AuthLink onClick={goToLogin}>Sign in</AuthLink>
+        </p>
       }
     >
       <FormBuilder

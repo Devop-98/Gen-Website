@@ -143,14 +143,13 @@ export const createCrudApi = (url) => ({
     inFlightGetMap.set(key, promise);
     return promise;
   },
-  create: (data) =>
+  create: (data, params) =>
     handleRequest(() => {
       const isForm = typeof FormData !== "undefined" && data instanceof FormData;
-      return axiosInstance.post(
-        url,
-        data,
-        isForm ? { headers: { "Content-Type": "multipart/form-data" } } : undefined
-      );
+      return axiosInstance.post(url, data, {
+        ...(params ? { params } : {}),
+        ...(isForm ? { headers: { "Content-Type": "multipart/form-data" } } : {}),
+      });
     }),
   update: (id, data) =>
     handleRequest(() => {

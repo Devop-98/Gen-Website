@@ -3,7 +3,8 @@ import LazySection from '../../components/common/LazySection';
 import Container from '../../components/common/Container';
 import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
-import SEO from '../../seo';
+import SEO from '../../seo/seoConfig';
+import { useVendorConfig } from '../../feature';
 import { metalPatchBanner } from '../../utils';
 
 const DetailSection = lazy(() => import('./sections/DetailSection'));
@@ -28,7 +29,7 @@ const CONNECT_SECTIONS = [
     Component: DetailSection,
     isEager: true,
     minHeight: '500px',
-    skeleton: <Skeleton variant="split" className="py-50" />,
+    skeleton: <Skeleton variant="connect" />,
   },
   {
     id: 'patch',
@@ -36,31 +37,37 @@ const CONNECT_SECTIONS = [
     minHeight: '300px',
     containerClass: 'relative z-10',
     containerStyle: PATCH_STYLE,
-    skeleton: <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />,
+    skeletonStyle: { background: 'var(--forth)', borderTop: '1px solid #e2e8f0' },
+    skeleton: <Skeleton variant="patch" />,
   },
 ];
 
-const Connect = () => (
-  <>
-    <SEO page="connect" breadcrumbs={BREADCRUMBS} />
-    <Banner title="Connect Us" desc="Get In Touch With Us" breadcrumbs={BREADCRUMBS} />
-    {CONNECT_SECTIONS.map(({ id, Component, isEager, minHeight, containerClass, containerStyle, skeleton }) => {
-      const content = (
-        <Container className={containerClass} style={containerStyle}>
-          <Suspense fallback={skeleton}>
-            <Component />
-          </Suspense>
-        </Container>
-      );
-      return isEager ? (
-        <React.Fragment key={id}>{content}</React.Fragment>
-      ) : (
-        <LazySection key={id} placeholderHeight={minHeight} placeholder={<Container className={containerClass} style={containerStyle}>{skeleton}</Container>}>
-          {content}
-        </LazySection>
-      );
-    })}
-  </>
-);
+const Connect = () => {
+  const { flags } = useVendorConfig();
+  return (
+    <>
+      <SEO page="connect" breadcrumbs={BREADCRUMBS} />
+      <Banner title="Connect Us" desc="Get In Touch With Us" breadcrumbs={BREADCRUMBS} />
+      {CONNECT_SECTIONS.map(({ id, Component, isEager, minHeight, containerClass, containerStyle, skeletonStyle, skeleton }) => {
+        const placeholder = <Container className={containerClass} style={flags.SKELETON ? (skeletonStyle || containerStyle) : containerStyle}>{skeleton}</Container>;
+        if (flags.SKELETON) return <React.Fragment key={id}>{placeholder}</React.Fragment>;
+        const content = (
+          <Container className={containerClass} style={containerStyle}>
+            <Suspense fallback={skeleton}>
+              <Component />
+            </Suspense>
+          </Container>
+        );
+        return isEager ? (
+          <React.Fragment key={id}>{content}</React.Fragment>
+        ) : (
+          <LazySection key={id} placeholderHeight={minHeight} placeholder={placeholder}>
+            {content}
+          </LazySection>
+        );
+      })}
+    </>
+  );
+};
 
 export default memo(Connect);

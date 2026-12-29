@@ -8,7 +8,7 @@ import CardLayout from '../../../components/layout/sections/CardLayout';
 import Tab from '../../../components/common/Tab';
 import Table from '../../../components/common/Table';
 import { getUsersApi } from '../../../api';
-import { useProducts, useUsers, normalizeUser } from '../../../feature';
+import { useProducts, useUsers, normalizeUser, useVendorConfig } from '../../../feature';
 import { findVendorByMobile, formatVendorAddress, matchesVendorRef, parseSocialArray, unwrapUserList } from '../../../utils';
 
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || '').trim();
@@ -100,6 +100,8 @@ const DetailSection = ({ supplierName, brandKey: propBrandKey }) => {
   const [apiVendorUser, setApiVendorUser] = useState(null);
 
   const { users } = useUsers();
+  const { flags } = useVendorConfig();
+  const isSkeleton = flags.SKELETON;
   const { products, loading: productsLoading, getProducts } = useProducts();
 
   const fetchSupplierData = useCallback((force = false) => {
@@ -270,7 +272,7 @@ const DetailSection = ({ supplierName, brandKey: propBrandKey }) => {
 
           {activeTab === 'catalog' && (
             <div className="mt-20">
-              {productsLoading && !validProducts.length ? (
+              {isSkeleton || (productsLoading && !validProducts.length) ? (
                 <Skeleton variant="array-card" count={4} imageHeight="180px" />
               ) : validProducts.length > 0 ? (
                 <div className="grid-cols-4 sm-grid-cols-2 gap-12">

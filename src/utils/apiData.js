@@ -1,8 +1,7 @@
 import headerData from "../data/header.json";
 import footerData from "../data/footer.json";
 import cmsData from "../data/cms.json";
-import rawConfig from "../data/config.json";
-import seoConfig from "../seo/seoConfig";
+import { seoConfig } from "../seo/seoConfig";
 import chatbotData from "../data/chatbot.json";
 import supplierData from "../data/supplier.json";
 import filterData from "../data/filter.json";
@@ -54,26 +53,12 @@ export const getPermissionsForPages = (pages = []) => {
   return Array.from(perms);
 };
 
-const norm = (arr, extra = {}) =>
-  Array.isArray(arr) ? Object.assign([...arr], arr[0], extra) : arr;
-
 export const header = {
   ...headerData,
   navLinks: headerData.navLinks?.filter((i) => i.ecomOnly !== false),
 };
 
-export const configData = {
-  ...rawConfig,
-  Header: norm(rawConfig.Header, { HeaderSticky: rawConfig.Header?.[0]?.HeaderSticky }),
-  HeaderSticky: rawConfig.Header?.[0]?.HeaderSticky ?? rawConfig.HeaderSticky ?? false,
-  About: norm(rawConfig.About, { AboutVersion: rawConfig.About?.[0]?.AboutVersion }),
-  Footer: norm(rawConfig.Footer, {
-    FooterVersion: rawConfig.Footer?.[0]?.FooterVersion,
-    FooterSocial: rawConfig.Footer?.[0]?.FooterSocial,
-    FooterTopBar: rawConfig.Footer?.[0]?.FooterTopBar,
-    FooterBottomBar: rawConfig.Footer?.[0]?.FooterBottomBar,
-  }),
-};
+export const configData = {};
 
 export const cmsMap = (Array.isArray(cmsData) ? cmsData : []).reduce(
   (acc, curr) => {

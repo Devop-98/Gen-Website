@@ -7,17 +7,15 @@ import Badge from '../../common/Badge';
 import Icon from '../../common/Icon';
 import Fields from '../../forms/Fields';
 import Heading from '../generic/Heading';
+import { showToast } from '../../common/Toast';
 
-import { getUsersApi } from '../../../api';
 import { resolveImagePath, formatPrice, formatDate, slugify, findVendorByMobile, matchesVendorRef, unwrapUserList } from '../../../utils';
-import { useCart, useProducts, useProductCategories, useUsers, normalizeUser } from '../../../feature';
+import { useCart, useProducts, useProductCategories, useUsers, normalizeUser, useVendorConfig } from '../../../feature';
 
-const isPrice = String(import.meta.env.VITE_PRICE).toLowerCase() === 'true';
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || '').trim();
 
 export const useVendorCatalog = ({ withProducts = false, withCategories = false } = {}) => {
-  const [apiVendorUser, setApiVendorUser] = useState(null);
-  const { users } = useUsers();
+  const { vendorUser, loading: vendorLoading, flags } = useVendorConfig();
   const { products, loading: productsLoading, getProducts } = useProducts();
   const { productCategories, loading: categoriesLoading, getProductCategories } = useProductCategories();
 
@@ -26,15 +24,7 @@ export const useVendorCatalog = ({ withProducts = false, withCategories = false 
     const vendorParams = { ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) };
     if (withProducts && (force || !products?.length)) getProducts(vendorParams).catch(() => {});
     if (withCategories && (force || !productCategories?.length)) getProductCategories(vendorParams).catch(() => {});
-    if (VENDOR_MOBILE && (force || !users?.length)) {
-      getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
-        .then((res) => {
-          const found = findVendorByMobile(unwrapUserList(res).map(normalizeUser), VENDOR_MOBILE);
-          if (found) setApiVendorUser(found);
-        })
-        .catch(() => {});
-    }
-  }, [withProducts, withCategories, getProducts, getProductCategories, products?.length, productCategories?.length, users?.length]);
+  }, [withProducts, withCategories, getProducts, getProductCategories, products?.length, productCategories?.length]);
 
   useEffect(() => {
     fetchCatalog(false);
@@ -44,18 +34,13 @@ export const useVendorCatalog = ({ withProducts = false, withCategories = false 
     if (typeof window === 'undefined') return undefined;
     const onRealtime = (e) => {
       const entityType = e?.detail?.entityType;
-      if (!entityType || ['Product', 'ProductCategory', 'User'].includes(entityType)) {
+      if (!entityType || ['Product', 'ProductCategory'].includes(entityType)) {
         fetchCatalog(true);
       }
     };
     window.addEventListener('realtime-entity-updated', onRealtime);
     return () => window.removeEventListener('realtime-entity-updated', onRealtime);
   }, [fetchCatalog]);
-
-  const vendorUser = React.useMemo(
-    () => (VENDOR_MOBILE ? findVendorByMobile([...(apiVendorUser ? [apiVendorUser] : []), ...(users || [])], VENDOR_MOBILE) : null),
-    [apiVendorUser, users]
-  );
 
   const activeProducts = React.useMemo(
     () =>
@@ -80,7 +65,7 @@ export const useVendorCatalog = ({ withProducts = false, withCategories = false 
     [withCategories, productCategories, vendorUser]
   );
 
-  return { vendorUser, activeProducts, activeCategories, productsLoading, categoriesLoading };
+  return { vendorUser, vendorLoading, flags, isSkeleton: flags.SKELETON, activeProducts, activeCategories, productsLoading, categoriesLoading };
 };
 
 const getProductTitle = (item) => item?.productName || item?.name || item?.title || '';
@@ -104,6 +89,7 @@ const AddToCartButton = memo(({ item, onAdded }) => {
               price: item.rawPrice ?? item.price ?? 0,
             });
             onAdded?.(item);
+            showToast('Added to cart', 'success');
           }}
           text="Add to Cart"
           icon="Cart"
@@ -131,6 +117,8 @@ export const FeatureCard = memo(({
   isFluid = false,
 }) => {
   const { addToCart } = useCart();
+  const { flags } = useVendorConfig();
+  const isPrice = flags.PRICE;
   const handleCardClick = onClick || onSelect;
   if (!item) return null;
 
@@ -146,7 +134,11 @@ export const FeatureCard = memo(({
       style={!isFluid ? { minWidth, maxWidth } : undefined}
     >
       <Image src={resolveImagePath(item.image)} alt={title} className="w-full h-full object-cover flex filter-b5" />
-      <div className="absolute bottom-0 left-0 w-full feature-info">
+      <div
+        className="absolute pointer-events-none"
+        style={{ top: 0, right: 0, bottom: 0, left: 0, zIndex: 1, background: 'linear-gradient(to top, rgba(9, 14, 24, 0.9) 0%, rgba(9, 14, 24, 0.55) 55%, rgba(9, 14, 24, 0.25) 100%)' }}
+      />
+      <div className="absolute bottom-0 left-0 w-full feature-info" style={{ zIndex: 2 }}>
         <div className="px-12 mb-20 feature-data">
           <p className="small-text font-400 text-white">{tag}</p>
           <h3 className="title-text font-600 text-white mt-3 uppercase line-clamp1">{title}</h3>
@@ -254,6 +246,8 @@ export const ProductCard = memo(({
   maxWidth = '270px',
   isFluid = false,
 }) => {
+  const { flags } = useVendorConfig();
+  const isPrice = flags.PRICE;
   const handleCardClick = onClick || onProductClick;
   if (!item) return null;
 
@@ -278,7 +272,7 @@ export const ProductCard = memo(({
     <div onClick={() => handleCardClick?.(item)} className={`cursor-pointer ${!isFluid ? 'flex-shrink-0' : 'w-full'}`} style={!isFluid ? { minWidth, maxWidth } : undefined}>
       <div className="w-full overflow-hidden rounded-10 relative product-card" style={{ aspectRatio: '1 / 1' }}>
         {badge && (
-          <div className="top-0 left-0 absolute z-2">
+          <div className="top-0 left-0 absolute z-2 product-badge">
             <Badge
               text={typeof badge === 'object' ? (badge.text || badge.label || badge.name) : badge}
               bg={typeof badge === 'object' ? (badge.color || badge.bg || '#C8281E') : '#C8281E'}
@@ -335,6 +329,8 @@ export const ProductCard2 = memo(({
   isFluid = false,
 }) => {
   const [selectedVariant, setSelectedVariant] = useState(0);
+  const { flags } = useVendorConfig();
+  const isPrice = flags.PRICE;
   const handleCardClick = onClick || onProductClick;
   if (!item) return null;
 
@@ -349,7 +345,7 @@ export const ProductCard2 = memo(({
   return (
     <div onClick={() => handleCardClick?.(item)} className={`cursor-pointer ${!isFluid ? 'flex-shrink-0' : 'w-full'}`} style={!isFluid ? { minWidth, maxWidth } : undefined}>
       <div className="w-full rounded-5 relative overflow-hidden product-card" style={{ aspectRatio: '1 / 1' }}>
-        <div className="absolute top-0 right-0 m-10 z-2">
+        <div className="absolute top-0 right-0 m-10 z-2 product-badge">
           <Badge text={inStock ? 'In stock' : 'Out of stock'} color={inStock ? 'success' : 'danger'} size="xs" shape="rounded" className="font-400" />
         </div>
         <Image src={resolveImagePath(activeImage)} alt={name} width={300} height={300} loading="lazy" decoding="async" aspectRatio="1 / 1" className="h-full w-full object-cover flex" />

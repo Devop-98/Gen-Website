@@ -402,10 +402,92 @@ body.privacy-protected {
     .social3d *,
     .social3d-item,
     .social3d-item *,
-    .btn-anim {
+    .btn-anim,
+    .product-card * {
         transition: none !important;
         animation: none !important;
     }
+}
+
+/* ======================= Product Card Hover Animations ======================= */
+.product-card {
+    .product-badge {
+        transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .product-btn {
+        opacity: 0;
+        transform: translateY(16px);
+        pointer-events: none;
+        transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    img {
+        transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    &:hover,
+    &:focus-within {
+        .product-badge {
+            opacity: 0;
+            transform: translateY(-6px);
+        }
+
+        .product-btn {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        img {
+            transform: scale(1.06);
+        }
+    }
+}
+
+@media (hover: none) {
+    .product-card .product-btn {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+    }
+}
+
+.hero-banner {
+    height: 100vh;
+    min-height: 520px;
+}
+
+@media (max-width: 640px) {
+    .hero-banner {
+        height: 450px;
+        min-height: 450px;
+    }
+}
+
+.hero-swiper,
+.hero-swiper .swiper-wrapper,
+.hero-swiper .swiper-slide {
+    height: 100%;
+}
+
+/* ======================= Google Translate UI Reset ======================= */
+body {
+    top: 0 !important;
+}
+
+.goog-te-banner-frame,
+iframe.goog-te-banner-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+#goog-gt-tt,
+.goog-te-balloon-frame {
+    display: none !important;
+}
+
+font {
+    background: transparent !important;
+    box-shadow: none !important;
 }
 
 /* ======================= End-ButtonAnimations ======================= */

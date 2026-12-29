@@ -8,7 +8,7 @@ import Button from "../common/Button";
 import Modal from "../common/Modal";
 import Dropdown from "../common/Dropdown";
 import Badge from "../common/Badge";
-import Cart, { CartButton } from "./generic/Cart";
+import Fields from "../forms/Fields";
 import {
   apiSlice,
   getUsersApi,
@@ -22,8 +22,10 @@ import {
   normalizeUser,
   useAuth,
   setAuthUser,
+  useCart,
   useProducts,
   useProductCategories,
+  useVendorConfig,
 } from "../../feature";
 import {
   header,
@@ -37,7 +39,6 @@ import {
   getInitials,
   findVendorByMobile,
   pickUrl,
-  parseVendorConfig,
   unwrapUserList,
   matchesVendorRef,
   formatVendorAddress,
@@ -126,42 +127,48 @@ HeaderLogo.displayName = "HeaderLogo";
 
 const LanguageDropdown = React.memo(({ isStickyConfig, isHeaderWhite, align = "right", className = "", showFlagOnMobile = true }) => {
   const [isOpen, setIsOpen] = React.useState(false);
+  const [currentCode, setCurrentCode] = React.useState("en");
   const triggerRef = React.useRef(null);
-  const currentCode = getSavedLanguage();
+
+  React.useEffect(() => {
+    const sync = () => setCurrentCode(getSavedLanguage());
+    sync();
+    window.addEventListener("language-changed", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("language-changed", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
   const currentLang = ALL_LANGUAGES.find((l) => l.code === currentCode) || ALL_LANGUAGES[0];
   const color = isOpen ? "var(--primary)" : getNavColor(isStickyConfig, isHeaderWhite, false);
 
   return (
-    <div className={`relative flex items-center ${className}`}>
-      <div
+    <div className={`relative flex items-center notranslate ${className}`} translate="no">
+      <button
         ref={triggerRef}
+        type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="font-500 para-text px-10 sm-px-4 cursor-pointer flex items-center gap-6 select-none"
+        className="font-500 para-text px-10 sm-px-4 cursor-pointer flex items-center gap-6 select-none bg-transparent border-0"
         style={{ color }}
-        title="Language"
+        aria-label="Select Language"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
       >
         <Icon name="Globe" width="16" height="16" stroke={color} />
-        {showFlagOnMobile ? (
-          <>
-            <span className="sm-hidden">{currentLang.nativeName}</span>
-            <span className="hidden sm-inline mini-text font-600 uppercase px-4 py-2 rounded-3 bg-forth text-gray">
-              {currentLang.flag}
-            </span>
-          </>
-        ) : (
-          <span>{currentLang.nativeName}</span>
+        <span className={showFlagOnMobile ? "sm-hidden" : undefined}>{currentLang.nativeName}</span>
+        {showFlagOnMobile && (
+          <span className="hidden sm-inline mini-text font-600 uppercase px-4 py-2 rounded-3 bg-forth text-gray">{currentLang.flag}</span>
         )}
         <Icon
           name="ChevronDown"
           width="13"
           height="13"
           stroke={color}
-          style={{
-            transition: "transform 0.2s ease",
-            transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-          }}
+          style={{ transition: "transform 0.2s ease", transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}
         />
-      </div>
+      </button>
 
       <Dropdown
         isOpen={isOpen}
@@ -172,25 +179,27 @@ const LanguageDropdown = React.memo(({ isStickyConfig, isHeaderWhite, align = "r
         style={{ maxHeight: "300px", overflowY: "auto" }}
         className="rounded-5 b-shadow border-ec py-4"
       >
-        <div className="grid-cols-1">
+        <div role="listbox" aria-label="Languages" className="grid-cols-1">
           {ALL_LANGUAGES.map((lang) => {
             const isSelected = currentLang.code === lang.code;
             return (
-              <div
+              <button
                 key={lang.code}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
                 onClick={() => {
                   changeWebsiteLanguage(lang.code);
                   setIsOpen(false);
                 }}
-                className={`px-14 py-8 cursor-pointer flex items-center justify-between transition-colors ${isSelected ? "bg-forth text-primary font-600" : "text-dark hover:bg-forth"
-                  }`}
+                className={`w-full px-14 py-8 cursor-pointer flex items-center justify-between transition-colors border-0 text-left ${isSelected ? "bg-forth text-primary font-600" : "bg-transparent text-dark hover:bg-forth"}`}
               >
-                <div className="flex items-center gap-8">
+                <span className="flex items-center gap-8">
                   <span className="mini-text font-600 px-4 py-2 rounded-3 bg-forth text-gray">{lang.flag}</span>
                   <span className="small-text">{lang.nativeName}</span>
-                </div>
+                </span>
                 {isSelected && <Icon name="Check" width="14" height="14" stroke="var(--primary)" />}
-              </div>
+              </button>
             );
           })}
         </div>
@@ -316,6 +325,146 @@ const HeaderBottomBar = React.memo(
   }
 );
 HeaderBottomBar.displayName = "HeaderBottomBar";
+
+const CartButton = React.memo(({ isMobile = false, isStickyConfig = true, isHeaderWhite = false }) => {
+  const { cartQty, setIsCartOpen } = useCart();
+  const isDarkText = !isStickyConfig || isHeaderWhite;
+  const stroke = isMobile ? (isDarkText ? "#161616" : "#ffffff") : isDarkText ? "var(--primary)" : "#ffffff";
+
+  return (
+    <div className={`relative inline-flex ${isMobile ? "items-center justify-center" : ""}`}>
+      <Button
+        aria-label="Cart"
+        onClick={() => setIsCartOpen(true)}
+        icon="Bag"
+        iconWidth={isMobile ? "22" : "17"}
+        iconHeight={isMobile ? "22" : "17"}
+        iconStrokeWidth={isMobile ? "1.5" : "1.8"}
+        variant={isMobile ? "filled" : "outline"}
+        border={isMobile ? "none" : isDarkText ? "primary" : "#ffffff73"}
+        color={isDarkText ? "primary" : "#ffffff"}
+        iconStroke={stroke}
+        version="icon"
+        bg="transparent"
+      />
+      {cartQty > 0 && (
+        <span
+          className="absolute bg-primary text-white rounded-full flex items-center justify-center pointer-events-none font-600"
+          style={
+            isMobile
+              ? { top: "-2px", right: "-2px", width: "17px", height: "17px", fontSize: "10px" }
+              : { top: "-5px", right: "-5px", width: "18px", height: "18px", fontSize: "10px" }
+          }
+        >
+          {cartQty}
+        </span>
+      )}
+    </div>
+  );
+});
+CartButton.displayName = "CartButton";
+
+const CartDrawer = React.memo(({ isPrice, onNavigate }) => {
+  const {
+    cartItems,
+    cartQty,
+    subtotal,
+    removeFromCart,
+    updateQuantity,
+    isCartOpen,
+    setIsCartOpen,
+  } = useCart();
+
+  const closeCart = React.useCallback(() => setIsCartOpen(false), [setIsCartOpen]);
+
+  return (
+    <Modal
+      type="sidebar"
+      placement="right"
+      size="sm"
+      title={
+        <div className="flex items-center gap-8">
+          <span>Your cart</span>
+          <Badge text={cartQty} color={cartQty > 0 ? "primary" : "secondary"} size="sm" shape="pill" />
+        </div>
+      }
+      footer={null}
+      isOpen={isCartOpen}
+      onClose={closeCart}
+    >
+      <div className="grid-cols-1 items-start gap-12 pb-20 mb-100 h-500 overflow-auto">
+        {cartItems.length > 0 ? (
+          <div className="grid-cols-1 gap-12 mt-10">
+            {cartItems.map((item) => (
+              <div key={item.id} className="flex gap-12 items-center relative p-10 rounded-10 border-ec bg-white">
+                <div className="w-35 h-100px rounded-8 overflow-hidden bg-forth border-ec">
+                  <Image src={resolveImagePath(item.image)} alt={item.name} className="flex w-full h-full object-cover" />
+                </div>
+                <div className="w-65">
+                  <p className="mini-text text-gray font-400">{item.category}</p>
+                  <h4 className="headmini-text text-dark font-600 line-clamp1 pr-20">{item.name}</h4>
+                  {item.color && item.color !== "Default" && (
+                    <p className="mini-text text-gray">Color: {item.color}</p>
+                  )}
+                  <div className="flex items-end justify-between mt-8">
+                    <Fields type="quantity" value={item.quantity} onChange={(val) => updateQuantity(item.id, val)} />
+                    {isPrice && <p className="small-text font-600 text-dark">₹{((Number(item.price) || 0) * item.quantity).toFixed(2)}</p>}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Remove item"
+                  onClick={() => removeFromCart(item.id)}
+                  className="absolute top-10 right-10 cursor-pointer bg-transparent border-0"
+                >
+                  <Icon name="Trash" width="16" height="16" stroke="var(--danger)" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-40 bg-forth rounded-10">
+            <Icon name="Bag" width="48" height="48" stroke="var(--primary)" className="mx-auto mb-10" />
+            <p className="small-text font-500 capitalize text-gray">Your cart is empty</p>
+          </div>
+        )}
+      </div>
+
+      <div className="fixed bottom-0 left-0 w-full bg-forth">
+        <div className="p-15">
+          {isPrice && (
+            <div className="flex items-end w-full">
+              <div className="w-80">
+                <h4 className="mid-text text-dark font-600">Estimated total</h4>
+                <p className="mini-text text-gray">Taxes and shipping at checkout</p>
+              </div>
+              <p className="small-text text-dark font-600 w-20 text-right">₹{subtotal.toFixed(2)}</p>
+            </div>
+          )}
+          <div className="grid-cols-2 gap-12 mt-12">
+            <Button
+              text="Explore More"
+              onClick={() => { closeCart(); onNavigate("/product"); }}
+              version="v3"
+              bg="tertiary"
+              color="dark"
+              className="rounded-30 font-500"
+            />
+            <Button
+              text="Continue Shopping"
+              onClick={() => { closeCart(); onNavigate("/cart"); }}
+              version="v3"
+              bg="dark"
+              color="white"
+              className="rounded-30 font-500"
+            />
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+});
+CartDrawer.displayName = "CartDrawer";
 
 const AvatarBox = React.memo(({ image, alt, initials, size = 36, radius = 7, bg = "var(--primary)", color = "#ffffff", fontSize = 13 }) => {
   const [failedSrc, setFailedSrc] = React.useState(null);
@@ -448,7 +597,7 @@ const HeaderActions = React.memo(
           {hasToken ? (
             <>
               <div className="relative">
-                <span ref={notifTriggerRef} className="inline-flex relative">
+                <span ref={notifTriggerRef} className="relative">
                   <Button
                     icon="Bell"
                     iconWidth="17"
@@ -464,12 +613,12 @@ const HeaderActions = React.memo(
                     aria-label="Notifications"
                   />
                   {unreadCount > 0 && (
-                    <span
-                      className="flex items-center justify-center bg-primary rounded-full absolute text-white font-600 pointer-events-none"
-                      style={{ top: "-5px", right: "-5px", width: "18px", height: "18px", fontSize: "10px" }}
+                    <p
+                      className="flex items-center justify-center bg-primary rounded-full absolute text-white font-500"
+                      style={{ top: "-15px", right: "-5px", width: "18px", height: "18px", fontSize: "10px" }}
                     >
                       {unreadCount}
-                    </span>
+                    </p>
                   )}
                 </span>
 
@@ -644,7 +793,7 @@ const HeaderActions = React.memo(
 HeaderActions.displayName = "HeaderActions";
 
 const MegaMenu = React.memo(
-  ({ dynamicMegaMenu, activeMegaMenu, onClose, onMouseEnter, onMouseLeave }) => {
+  ({ dynamicMegaMenu, activeMegaMenu, isPrice = true, onClose, onMouseEnter, onMouseLeave }) => {
     const items = React.useMemo(() => {
       const cats = (activeMegaMenu && dynamicMegaMenu?.[activeMegaMenu]?.categories) || [];
       const unique = new Map();
@@ -690,7 +839,7 @@ const MegaMenu = React.memo(
                   )}
                 </div>
                 <p className="small-text line-clamp1 font-500 text-dark mt-6">{item.title}</p>
-                {item.price && <p className="mini-text text-danger font-600 mt-1">{item.price}</p>}
+                {isPrice && item.price && <p className="mini-text text-danger font-600 mt-1">{item.price}</p>}
               </NavLink>
             ))}
           </div>
@@ -701,14 +850,8 @@ const MegaMenu = React.memo(
 );
 MegaMenu.displayName = "MegaMenu";
 
-const MobileMenu = React.memo(({ categoryMenuItems = [], dynamicMegaMenu = {}, isMobileOpen, pathname, onClose, onNavigate }) => {
+const MobileMenu = React.memo(({ categoryMenuItems = [], dynamicMegaMenu = {}, isPrice = true, pathname, onClose, onNavigate }) => {
   const [menuView, setMenuView] = React.useState({ level: 0 });
-
-  React.useEffect(() => {
-    if (!isMobileOpen) setMenuView({ level: 0 });
-  }, [isMobileOpen]);
-
-  if (!isMobileOpen) return null;
 
   const renderMobileNavItem = (item, isNavCategory = false) => {
     const isActive = pathname === item.href;
@@ -875,7 +1018,7 @@ const MobileMenu = React.memo(({ categoryMenuItems = [], dynamicMegaMenu = {}, i
                 )}
                 <div className="w-85">
                   <p className="small-text font-500 text-dark line-clamp2 capitalize">{item.title}</p>
-                  {item.price && <p className="mini-text text-danger font-600 mt-1">{item.price}</p>}
+                  {isPrice && item.price && <p className="mini-text text-danger font-600 mt-1">{item.price}</p>}
                 </div>
               </div>
             ))}
@@ -887,19 +1030,40 @@ const MobileMenu = React.memo(({ categoryMenuItems = [], dynamicMegaMenu = {}, i
 });
 MobileMenu.displayName = "MobileMenu";
 
+const subscribeNoop = () => () => { };
+const getTrue = () => true;
+const getFalse = () => false;
+
 const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const isClient = React.useSyncExternalStore(subscribeNoop, getTrue, getFalse);
 
-  const [isMobileOpen, setIsMobileOpen] = React.useState(false);
+  const [navMenu, setNavMenu] = React.useState({ path: "", hovered: null, active: null, mobile: false });
   const [isScrolled, setIsScrolled] = React.useState(false);
-  const [hoveredNav, setHoveredNav] = React.useState(null);
-  const [activeMegaMenu, setActiveMegaMenu] = React.useState(null);
   const [authModalMode, setAuthModalMode] = React.useState(null);
-  const [isClient, setIsClient] = React.useState(false);
   const [openMenu, setOpenMenu] = React.useState(null);
   const [busyId, setBusyId] = React.useState(null);
   const [savedTick, setSavedTick] = React.useState(0);
+
+  const samePath = navMenu.path === location.pathname;
+  const isMobileOpen = samePath && navMenu.mobile;
+  const hoveredNav = samePath ? navMenu.hovered : null;
+  const activeMegaMenu = samePath ? navMenu.active : null;
+
+  const updateNavMenu = React.useCallback(
+    (patch) =>
+      setNavMenu((prev) => {
+        const base = prev.path === location.pathname ? prev : { path: location.pathname, hovered: null, active: null, mobile: false };
+        return { ...base, ...(typeof patch === "function" ? patch(base) : patch) };
+      }),
+    [location.pathname]
+  );
+
+  const setIsMobileOpen = React.useCallback(
+    (val) => updateNavMenu((prev) => ({ mobile: typeof val === "function" ? val(prev.mobile) : Boolean(val) })),
+    [updateNavMenu]
+  );
 
   const notifTriggerRef = React.useRef(null);
   const profileTriggerRef = React.useRef(null);
@@ -910,10 +1074,6 @@ const Header = () => {
   const { user: authUser, dispatch } = useAuth();
   const { products, getProducts } = useProducts();
   const { productCategories, getProductCategories } = useProductCategories();
-
-  React.useEffect(() => {
-    setIsClient(true);
-  }, []);
 
   const hasToken = isClient && Boolean(authUser && typeof localStorage !== "undefined" && localStorage.getItem("token"));
   const userKey = String(getAccountId(authUser));
@@ -979,11 +1139,14 @@ const Header = () => {
   React.useEffect(() => {
     if (hasToken && authUser) upsertSavedAccount(authUser);
     const onSync = () => setSavedTick((t) => t + 1);
+    const onOpenAuthEvent = (e) => setAuthModalMode(e?.detail || "login");
     window.addEventListener("auth-user-changed", onSync);
     window.addEventListener("storage", onSync);
+    window.addEventListener("open-auth-modal", onOpenAuthEvent);
     return () => {
       window.removeEventListener("auth-user-changed", onSync);
       window.removeEventListener("storage", onSync);
+      window.removeEventListener("open-auth-modal", onOpenAuthEvent);
     };
   }, [hasToken, authUser]);
 
@@ -1173,10 +1336,11 @@ const Header = () => {
     ];
   }, [vendorCategories]);
 
-  const vendorCfg = React.useMemo(() => parseVendorConfig(vendorUser?.config), [vendorUser?.config]);
-  const isStickyConfig = Boolean(vendorCfg.Header_Fixed ?? vendorCfg.HeaderSticky ?? true);
-  const showTopBar = Boolean(vendorCfg.Header_Top ?? vendorCfg.HeaderTopBar ?? false);
-  const showBottomBar = (vendorCfg.Header_Bottom ?? vendorCfg.HeaderBottomBar) !== false;
+  const { flags } = useVendorConfig();
+  const isStickyConfig = flags.HEAD_STICKY;
+  const showTopBar = flags.HEAD_TOP;
+  const showBottomBar = flags.HEAD_BOTTOM;
+  const isPrice = flags.PRICE;
 
   React.useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
@@ -1186,12 +1350,6 @@ const Header = () => {
   }, []);
 
   React.useEffect(() => {
-    setActiveMegaMenu(null);
-    setHoveredNav(null);
-    setIsMobileOpen(false);
-  }, [location.pathname]);
-
-  React.useEffect(() => {
     return () => {
       if (megaMenuTimerRef.current) clearTimeout(megaMenuTimerRef.current);
     };
@@ -1199,22 +1357,18 @@ const Header = () => {
 
   const handleNavMouseEnter = React.useCallback((item) => {
     if (megaMenuTimerRef.current) clearTimeout(megaMenuTimerRef.current);
-    setHoveredNav(item.label || item.href);
-
-    const targetMegaKey =
+    const active =
       item.hasMegaMenu && item.megaMenuKey && dynamicMegaMenu?.[item.megaMenuKey]
         ? item.megaMenuKey
         : null;
-
-    setActiveMegaMenu(targetMegaKey);
-  }, [dynamicMegaMenu]);
+    updateNavMenu({ hovered: item.label || item.href, active });
+  }, [dynamicMegaMenu, updateNavMenu]);
 
   const handleNavMouseLeave = React.useCallback(() => {
     megaMenuTimerRef.current = setTimeout(() => {
-      setActiveMegaMenu(null);
-      setHoveredNav(null);
+      updateNavMenu({ hovered: null, active: null });
     }, 180);
-  }, []);
+  }, [updateNavMenu]);
 
   const handleMegaMenuMouseEnter = React.useCallback(() => {
     if (megaMenuTimerRef.current) clearTimeout(megaMenuTimerRef.current);
@@ -1222,10 +1376,9 @@ const Header = () => {
 
   const handleMegaMenuMouseLeave = React.useCallback(() => {
     megaMenuTimerRef.current = setTimeout(() => {
-      setActiveMegaMenu(null);
-      setHoveredNav(null);
+      updateNavMenu({ hovered: null, active: null });
     }, 180);
-  }, []);
+  }, [updateNavMenu]);
 
   const isMegaOpen = Boolean(activeMegaMenu);
   const isHeaderWhite = isScrolled || isMobileOpen || isMegaOpen || ["/profile", "/profie"].includes(location.pathname);
@@ -1238,7 +1391,8 @@ const Header = () => {
   const logoSrc = activeLogo ? resolveImagePath(activeLogo) : "";
   const logoAlt = vendorUser?.fullname || vendorUser?.name || "Jubilant Metal And Alloys";
 
-  const handleCloseMobile = React.useCallback(() => setIsMobileOpen(false), []);
+  const handleCloseMobile = React.useCallback(() => setIsMobileOpen(false), [setIsMobileOpen]);
+  const handleCloseMegaMenu = React.useCallback(() => updateNavMenu({ active: null }), [updateNavMenu]);
 
   return (
     <Container
@@ -1323,27 +1477,32 @@ const Header = () => {
         <MegaMenu
           dynamicMegaMenu={dynamicMegaMenu}
           activeMegaMenu={activeMegaMenu}
-          onClose={() => setActiveMegaMenu(null)}
+          isPrice={isPrice}
+          onClose={handleCloseMegaMenu}
           onMouseEnter={handleMegaMenuMouseEnter}
           onMouseLeave={handleMegaMenuMouseLeave}
         />
 
-        <MobileMenu
-          categoryMenuItems={categoryMenuItems}
-          dynamicMegaMenu={dynamicMegaMenu}
-          isMobileOpen={isMobileOpen}
-          pathname={location.pathname}
-          onClose={handleCloseMobile}
-          onNavigate={navigate}
-        />
+        {isMobileOpen && (
+          <MobileMenu
+            categoryMenuItems={categoryMenuItems}
+            dynamicMegaMenu={dynamicMegaMenu}
+            isPrice={isPrice}
+            pathname={location.pathname}
+            onClose={handleCloseMobile}
+            onNavigate={navigate}
+          />
+        )}
 
-        <Cart />
+        <CartDrawer isPrice={isPrice} onNavigate={navigate} />
 
         <Modal
           isOpen={Boolean(authModalMode)}
           onClose={handleCloseAuthModal}
           title={AUTH_TITLES[authModalMode] || "Account"}
-          size="sm"
+          size="xl"
+          hideHeader
+          bodyPadding={false}
           footer={null}
         >
           {authModalMode === "login" && (

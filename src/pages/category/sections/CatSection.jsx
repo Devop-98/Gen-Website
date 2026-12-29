@@ -2,10 +2,11 @@ import React, { useCallback, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Skeleton from '../../../components/common/Skeleton';
-import CardLayout from '../../../components/layout/sections/CardLayout';
+import CardLayout, { useVendorCatalog } from '../../../components/layout/sections/CardLayout';
 
 const CatSection = memo(({ items = [], loading = false }) => {
   const navigate = useNavigate();
+  const { isSkeleton } = useVendorCatalog();
 
   const handleCategoryClick = useCallback(
     (cat) => {
@@ -17,12 +18,8 @@ const CatSection = memo(({ items = [], loading = false }) => {
 
   return (
     <div className="w-full py-60 sm-py-40">
-      {loading && !items.length ? (
-        <div className="grid-cols-3 sm-grid-cols-1 gap-20">
-          {[1, 2, 3].map((n) => (
-            <Skeleton key={n} variant="card" />
-          ))}
-        </div>
+      {isSkeleton || (loading && !items.length) ? (
+        <Skeleton variant="array-card" count={6} className="grid-cols-3 sm-grid-cols-1 gap-20" imageHeight="180px" />
       ) : items.length > 0 ? (
         <CardLayout version="category" variant={3} showAll items={items} onCategoryClick={handleCategoryClick} />
       ) : (

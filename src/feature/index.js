@@ -72,5 +72,6 @@ export * from "./cartSlice.js";
 
 // Disambiguate shared exports between authSlice and userSlice
 export { resetPassword, useResetPasswordMutation } from "./authSlice.js";
+export { useVendorConfig } from "./useVendorConfig.js";
 
 export default featureReducers;

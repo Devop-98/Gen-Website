@@ -16,7 +16,7 @@ const SLIDES = [
         title: 'High-Grade Metals & Vinyl Solutions',
         buttonText: 'Explore Collection',
         path: '/product',
-        image: 'https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=1600&q=80',
+        image: 'https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=1200&fm=webp&q=75',
         alt: 'High-Grade Metals and Industrial Manufacturing',
     },
     {
@@ -25,7 +25,7 @@ const SLIDES = [
         title: 'Built for Commercial Reliability',
         buttonText: 'Request a Quote',
         path: '/connect',
-        image: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1600&q=80',
+        image: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&fm=webp&q=75',
         alt: 'Global Logistics and Warehouse Supply',
     },
 ];
@@ -60,7 +60,7 @@ const HeroSlider = React.memo(({ onNavigate }) => {
     }, []);
 
     return (
-        <div className="w-full relative overflow-hidden">
+        <div className="w-full relative overflow-hidden hero-banner">
             <Swiper
                 onSwiper={handleSwiper}
                 onSlideChange={handleSlideChange}
@@ -70,17 +70,34 @@ const HeroSlider = React.memo(({ onNavigate }) => {
                 loop={SLIDES.length > 1}
                 autoplay={{ delay: 4500, disableOnInteraction: false, pauseOnMouseEnter: true }}
                 speed={600}
-                className="w-full overflow-hidden"
+                className="w-full h-full overflow-hidden hero-swiper"
+                style={{ height: '100%' }}
             >
-                {SLIDES.map((slide) => (
-                    <SwiperSlide key={slide.id}>
-                        <div className="w-full relative overflow-hidden cursor-pointer h-100 sm-h-450" onClick={() => onNavigate(slide.path)}>
-                            <Image src={slide.image} alt={slide.alt} className="w-full h-full object-cover flex filter-b3" loading="eager" />
+                {SLIDES.map((slide, idx) => {
+                    const TitleTag = idx === 0 ? 'h1' : 'h2';
+                    const smallImg = slide.image.replace('w=1200', 'w=640');
+                    return (
+                    <SwiperSlide key={slide.id} style={{ height: '100%' }}>
+                        <div className="w-full relative overflow-hidden cursor-pointer h-full" onClick={() => onNavigate(slide.path)}>
+                            <Image
+                                src={slide.image}
+                                srcSet={`${smallImg} 640w, ${slide.image} 1200w`}
+                                sizes="100vw"
+                                alt={slide.alt}
+                                width={1200}
+                                height={675}
+                                aspectRatio="auto"
+                                className="w-full h-full object-cover flex filter-b3"
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                loading={idx === 0 ? 'eager' : 'lazy'}
+                                fetchPriority={idx === 0 ? 'high' : undefined}
+                                decoding={idx === 0 ? 'sync' : 'async'}
+                            />
                             <div className="absolute top-0 left-0 h-full w-full flex items-end">
                                 <div className='w-full flex items-end px-50 py-90'>
                                     <div className="w-60">
                                         <p className="text-white font-400 headpara-text uppercase">{slide.tag}</p>
-                                        <h2 className="text-white font-500 large-text uppercase mt-6">{slide.title}</h2>
+                                        <TitleTag className="text-white font-500 large-text uppercase mt-6">{slide.title}</TitleTag>
                                     </div>
                                     <div className="w-40 flex justify-end">
                                         <Button
@@ -96,12 +113,13 @@ const HeroSlider = React.memo(({ onNavigate }) => {
                             </div>
                         </div>
                     </SwiperSlide>
-                ))}
+                    );
+                })}
             </Swiper>
 
-            <div className="absolute left-0 w-full flex items-center justify-center gap-12 z-10" style={{ bottom: '24px', userSelect: 'none' }}>
+            <div className="absolute left-0 w-full flex items-center justify-center gap-16" style={{ bottom: '24px', zIndex: 20, userSelect: 'none' }}>
                 <Button
-                    aria-label="Previous"
+                    aria-label="Previous slide"
                     icon="ChevronLeft"
                     version="icon"
                     bg="transparent"
@@ -113,29 +131,35 @@ const HeroSlider = React.memo(({ onNavigate }) => {
                     style={{ opacity: 0.9 }}
                     onClick={goPrev}
                 />
-                <div className="flex items-center gap-8">
+                <div className="flex items-center gap-4">
                     {SLIDES.map((slide, idx) => {
                         const isActive = idx === activeIndex;
                         return (
-                            <Button
+                            <button
                                 key={slide.id}
-                                aria-label={`Slide ${idx + 1}`}
-                                version="none"
-                                bg={isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.5)'}
-                                style={{
-                                    width: isActive ? '36px' : '7px',
-                                    height: isActive ? '4px' : '7px',
-                                    borderRadius: isActive ? '999px' : '50%',
-                                    padding: 0,
-                                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                                }}
+                                type="button"
+                                aria-label={`Go to slide ${idx + 1}`}
                                 onClick={() => goToSlide(idx)}
-                            />
+                                className="cursor-pointer flex items-center justify-center bg-transparent border-0"
+                                style={{ minWidth: '24px', minHeight: '24px', padding: '8px 4px', margin: 0, flexShrink: 0 }}
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    style={{
+                                        display: 'block',
+                                        width: isActive ? '34px' : '7px',
+                                        height: isActive ? '5px' : '7px',
+                                        borderRadius: '999px',
+                                        backgroundColor: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.55)',
+                                        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                    }}
+                                />
+                            </button>
                         );
                     })}
                 </div>
                 <Button
-                    aria-label="Next"
+                    aria-label="Next slide"
                     icon="ChevronRight"
                     version="icon"
                     bg="transparent"

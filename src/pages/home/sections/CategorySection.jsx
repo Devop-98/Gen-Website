@@ -4,19 +4,17 @@ import { useNavigate } from 'react-router-dom';
 import Heading from '../../../components/layout/generic/Heading';
 import Skeleton from '../../../components/common/Skeleton';
 import CardLayout, { useVendorCatalog } from '../../../components/layout/sections/CardLayout';
-import { configData } from '../../../utils';
 
 const CategorySection = memo(() => {
   const navigate = useNavigate();
-  const { activeCategories, categoriesLoading } = useVendorCatalog({ withCategories: true });
-  const categoryVersion = configData?.Category?.[0]?.CategoryVersion ?? 1;
+  const { activeCategories, categoriesLoading, isSkeleton } = useVendorCatalog({ withCategories: true });
 
   const handleCategoryClick = useCallback((cat) => {
     const query = typeof cat === 'object' ? (cat.categoryName || cat.name || cat.title || cat.id) : cat;
     navigate(`/product?category=${encodeURIComponent(query)}`);
   }, [navigate]);
 
-  if (!categoriesLoading && !activeCategories.length) return null;
+  if (!isSkeleton && !categoriesLoading && !activeCategories.length) return null;
 
   return (
     <div className="w-full py-50">
@@ -25,11 +23,20 @@ const CategorySection = memo(() => {
         tag="PRODUCT SCOPE"
         title="Stainless Steel & Carbon Steel Seamless Pipes, Flanges & Pipe Fittings"
         subtitle="Direct mill stockholder and leading exporter of ASTM/ASME certified Stainless Steel and Carbon Steel piping solutions."
+        actionText="View All"
+        actionLink="/category"
       />
-      {categoriesLoading && !activeCategories.length ? (
-        <Skeleton variant="array-card" count={6} className="grid-cols-6 sm-grid-cols-3 gap-12 mt-30" imageHeight="100px" />
+      {isSkeleton || (categoriesLoading && !activeCategories.length) ? (
+        <div className="grid-cols-6 md-grid-cols-3 sm-grid-cols-2 gap-12 mt-30">
+          {Array.from({ length: 6 }, (_, idx) => (
+            <div key={idx} className="bg-white border-ec rounded-5 p-20 flex flex-column items-center justify-center gap-12">
+              <Skeleton variant="circle" width="72px" height="72px" />
+              <Skeleton width="70%" height="12px" />
+            </div>
+          ))}
+        </div>
       ) : (
-        <CardLayout version="category" variant={categoryVersion} items={activeCategories} onCategoryClick={handleCategoryClick} />
+        <CardLayout version="category" variant={1} items={activeCategories.slice(0, 6)} onCategoryClick={handleCategoryClick} />
       )}
     </div>
   );

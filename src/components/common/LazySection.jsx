@@ -1,9 +1,13 @@
 import React from "react";
+import { hasSsrPreloadedState } from "../../app/server/store";
 
 const LazySection = React.memo(
   ({ children, placeholderHeight = "200px", placeholder = null, rootMargin = "200px" }) => {
     const ref = React.useRef(null);
-    const [isVisible, setIsVisible] = React.useState(typeof window === "undefined");
+    // Keep server-rendered sections mounted during SSR hydration to eliminate CLS shifts.
+    const [isVisible, setIsVisible] = React.useState(
+      () => typeof window === "undefined" || hasSsrPreloadedState
+    );
 
     React.useEffect(() => {
       if (isVisible) return;
@@ -33,7 +37,7 @@ const LazySection = React.memo(
     }, [isVisible, rootMargin]);
 
     return (
-      <div ref={ref} className="w-full">
+      <div ref={ref} className="w-full" style={!isVisible ? { minHeight: placeholderHeight } : undefined}>
         {isVisible
           ? children
           : placeholder || <div className="w-full" style={{ minHeight: placeholderHeight }} />}

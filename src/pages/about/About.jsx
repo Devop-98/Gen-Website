@@ -3,7 +3,8 @@ import Container from '../../components/common/Container';
 import LazySection from '../../components/common/LazySection';
 import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
-import SEO from '../../seo';
+import SEO from '../../seo/seoConfig';
+import { useVendorConfig } from '../../feature';
 import { carpetPatchBanner } from '../../utils';
 
 const AboutSection = lazy(() => import('../home/sections/AboutSection'));
@@ -21,13 +22,13 @@ const ABOUT_SECTIONS = [
     Component: AboutSection,
     isEager: true,
     containerStyle: { background: 'var(--forth)' },
-    skeleton: <Skeleton variant="split" className="py-50" />,
+    skeleton: <Skeleton variant="split" className="py-60" />,
   },
   {
     id: 'about-detail',
     Component: DetailSection,
     minHeight: '360px',
-    skeleton: <Skeleton variant="array-card" count={4} className="grid-cols-2 sm-grid-cols-1 gap-16 py-50" imageHeight="80px" />,
+    skeleton: <Skeleton variant="about-highlights" />,
   },
   {
     id: 'patch',
@@ -41,31 +42,37 @@ const ABOUT_SECTIONS = [
       backgroundRepeat: 'no-repeat',
       backgroundAttachment: 'fixed',
     },
-    skeleton: <Skeleton variant="banner" height="280px" theme="translucent" className="my-20" />,
+    skeletonStyle: { background: 'var(--forth)', borderTop: '1px solid #e2e8f0' },
+    skeleton: <Skeleton variant="patch" />,
   },
 ];
 
-const About = () => (
-  <>
-    <SEO page="about" breadcrumbs={BREADCRUMBS} />
-    <Banner title="About Us" desc="Quality, Precision & Trusted Supply Partner" breadcrumbs={BREADCRUMBS} />
-    {ABOUT_SECTIONS.map(({ id, Component, isEager, minHeight = '200px', containerClass, containerStyle, skeleton }) => {
-      const content = (
-        <Container className={containerClass} style={containerStyle}>
-          <Suspense fallback={skeleton}>
-            <Component />
-          </Suspense>
-        </Container>
-      );
-      return isEager ? (
-        <React.Fragment key={id}>{content}</React.Fragment>
-      ) : (
-        <LazySection key={id} placeholderHeight={minHeight} placeholder={<Container className={containerClass} style={containerStyle}>{skeleton}</Container>}>
-          {content}
-        </LazySection>
-      );
-    })}
-  </>
-);
+const About = () => {
+  const { flags } = useVendorConfig();
+  return (
+    <>
+      <SEO page="about" breadcrumbs={BREADCRUMBS} />
+      <Banner title="About Us" desc="Quality, Precision & Trusted Supply Partner" breadcrumbs={BREADCRUMBS} />
+      {ABOUT_SECTIONS.map(({ id, Component, isEager, minHeight = '200px', containerClass, containerStyle, skeletonStyle, skeleton }) => {
+        const placeholder = <Container className={containerClass} style={flags.SKELETON ? (skeletonStyle || containerStyle) : containerStyle}>{skeleton}</Container>;
+        if (flags.SKELETON) return <React.Fragment key={id}>{placeholder}</React.Fragment>;
+        const content = (
+          <Container className={containerClass} style={containerStyle}>
+            <Suspense fallback={skeleton}>
+              <Component />
+            </Suspense>
+          </Container>
+        );
+        return isEager ? (
+          <React.Fragment key={id}>{content}</React.Fragment>
+        ) : (
+          <LazySection key={id} placeholderHeight={minHeight} placeholder={placeholder}>
+            {content}
+          </LazySection>
+        );
+      })}
+    </>
+  );
+};
 
 export default memo(About);

@@ -11,8 +11,8 @@ import Fields from '../../components/forms/Fields';
 import Badge from '../../components/common/Badge';
 import Skeleton from '../../components/common/Skeleton';
 import Banner from '../../components/layout/generic/Banner';
-import SEO from '../../seo';
-import { useBlogs } from '../../feature';
+import SEO from '../../seo/seoConfig';
+import { useBlogs, useVendorConfig } from '../../feature';
 import { carpetPatchBanner, formatDate, matchesVendorRef, resolveImagePath, slugify } from '../../utils';
 
 const FilterSection = lazy(() => import('./sections/FilterSection'));
@@ -33,6 +33,8 @@ const BlogDetail = () => {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { flags } = useVendorConfig();
+  const isSkeleton = flags.SKELETON;
   const { blogs, loading, getBlogs, getBlogById } = useBlogs();
 
   const [fetchedBlog, setFetchedBlog] = useState(null);
@@ -157,8 +159,8 @@ const BlogDetail = () => {
 
       <Container>
         <div className="py-60">
-          {loading && !currentBlog ? (
-            <Skeleton variant="card" />
+          {isSkeleton || (loading && !currentBlog) ? (
+            <Skeleton variant="blog-detail" />
           ) : currentBlog ? (
             <>
               <div className="hidden sm-flex items-center justify-between mb-20">
