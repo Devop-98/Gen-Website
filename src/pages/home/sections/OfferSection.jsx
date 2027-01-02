@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo, memo } from 'react';
+import { useState, useCallback, useMemo, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Image from '../../../components/common/Image';
@@ -63,10 +63,10 @@ const ShopLookPopup = memo(({ products = [], onClose, onProductClick }) => (
 ));
 ShopLookPopup.displayName = 'ShopLookPopup';
 
-const SpaceCard = memo(({ space, isFirst, isMobile, isOpen, onToggle, onProductClick }) => (
+const SpaceCard = memo(({ space, isFirst, isOpen, onToggle, onProductClick }) => (
   <div
     className="rounded-10 relative overflow-hidden h-450 sm-h-400 flex-shrink-0"
-    style={{ minWidth: isMobile ? (isFirst ? '360px' : '340px') : isFirst ? '650px' : '390px' }}
+    style={{ minWidth: isFirst ? 'min(650px, 88vw)' : 'min(390px, 82vw)' }}
   >
     <Image src={resolveImagePath(space.image)} alt={space.title} className="w-full h-full flex object-cover" />
     {isOpen && <ShopLookPopup products={space.products} onClose={onToggle} onProductClick={onProductClick} />}
@@ -90,36 +90,32 @@ const OfferSection = () => {
   const navigate = useNavigate();
   const { addToCart } = useCart();
   const { activeProducts, activeCategories, productsLoading, categoriesLoading, isSkeleton } = useVendorCatalog({ withProducts: true, withCategories: true });
-
-  const [activeLookId, setActiveLookId] = useState(null);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 768);
-    onResize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const [activeLookId, setActiveLookId] = useState(undefined);
 
   const spaces = useMemo(() => {
-    if (!activeProducts.length) return [];
-    const grouped = activeCategories
+    if (!activeProducts.length || !activeCategories.length) return [];
+    return activeCategories
       .map((cat) => {
         const cid = String(cat._id?.$oid || cat._id || cat.id || '');
         const cname = cat.categoryName || cat.name || cat.title || '';
         const catItems = activeProducts.filter(
-          (p) => String(p.categoryId?._id || p.categoryId || '') === cid || String(p.category || '').toLowerCase() === cname.toLowerCase()
+          (p) =>
+            (cid && String(p.categoryId?._id?.$oid || p.categoryId?._id || p.categoryId?.id || p.categoryId || '') === cid) ||
+            (cname && String(p.category || '').toLowerCase() === cname.toLowerCase())
         );
         if (!catItems.length) return null;
-        return { id: cid || cname, title: cname, image: cat.image || cat.avatar || cat.icon || catItems[0].image, products: catItems.slice(0, 3) };
+        return {
+          id: cid || cname,
+          title: cname,
+          image: cat.image || cat.avatar || cat.icon || catItems[0].image,
+          products: catItems.slice(0, 3),
+        };
       })
-      .filter(Boolean);
-    return grouped.length ? grouped : [{ id: 'featured', title: 'Featured Packages', image: activeProducts[0].image, products: activeProducts.slice(0, 3) }];
+      .filter(Boolean)
+      .slice(0, 5);
   }, [activeProducts, activeCategories]);
 
-  useEffect(() => {
-    if (spaces.length && activeLookId === null) setActiveLookId(spaces[0].id);
-  }, [spaces, activeLookId]);
+  const resolvedActiveId = activeLookId === undefined ? spaces[0]?.id ?? null : activeLookId;
 
   const handleProductClick = useCallback((p) => {
     addToCart(p);
@@ -128,10 +124,7 @@ const OfferSection = () => {
 
   const isLoading = isSkeleton || ((productsLoading || categoriesLoading) && !spaces.length);
   if (!isLoading && !spaces.length) return null;
-
-  if (isLoading) {
-    return <Skeleton variant="offer" count={3} />;
-  }
+  if (isLoading) return <Skeleton variant="offer" count={3} />;
 
   return (
     <div className="w-full py-40">
@@ -151,9 +144,8 @@ const OfferSection = () => {
             key={space.id}
             space={space}
             isFirst={index === 0}
-            isMobile={isMobile}
-            isOpen={activeLookId === space.id}
-            onToggle={() => setActiveLookId((prev) => (prev === space.id ? null : space.id))}
+            isOpen={resolvedActiveId === space.id}
+            onToggle={() => setActiveLookId(resolvedActiveId === space.id ? null : space.id)}
             onProductClick={handleProductClick}
           />
         )}

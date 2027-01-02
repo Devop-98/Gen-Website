@@ -47,10 +47,12 @@ const AuthLayout = React.memo(
     const navigate = useNavigate();
     const { vendorUser } = useVendorConfig();
 
+    const [failedLogoSrc, setFailedLogoSrc] = React.useState("");
     const displayBrand = brandName || vendorUser?.fullname || vendorUser?.name || import.meta.env.VITE_SITE_NAME || "Welcome";
     const logoUrl = pickUrl(vendorUser?.image || vendorUser?.alternatelogo);
     const resolvedLogo = logoUrl ? resolveImagePath(logoUrl) : "";
-    const handleSkip = React.useCallback(() => (onClose ? onClose() : navigate("/")), [onClose, navigate]);
+    const showLogo = Boolean(resolvedLogo) && failedLogoSrc !== resolvedLogo;
+    const handleClose = React.useCallback(() => (onClose ? onClose() : navigate("/")), [onClose, navigate]);
 
     const card = (
       <div
@@ -65,14 +67,22 @@ const AuthLayout = React.memo(
         <div className="bg-white p-28 sm-p-18 flex flex-column justify-between">
           <div className="flex items-center justify-between gap-10">
             <div className="flex items-center gap-8">
-              {resolvedLogo ? (
-                <Image src={resolvedLogo} alt={displayBrand} width="26px" height="26px" className="rounded-full object-cover flex" />
+              {showLogo ? (
+                <Image
+                  src={resolvedLogo}
+                  alt={displayBrand}
+                  className="object-contain flex"
+                  style={{ height: "34px", maxWidth: "160px" }}
+                  onError={() => setFailedLogoSrc(resolvedLogo)}
+                />
               ) : (
-                <span className="icon bg-forth text-dark rounded-full flex items-center justify-center" style={{ width: "26px", height: "26px" }}>
-                  <Icon name="Shield" width="14" height="14" stroke="var(--primary)" />
-                </span>
+                <>
+                  <span className="icon bg-forth text-dark rounded-full flex items-center justify-center" style={{ width: "26px", height: "26px" }}>
+                    <Icon name="Shield" width="14" height="14" stroke="var(--primary)" />
+                  </span>
+                  <span className="small-text font-600 text-dark">{displayBrand}</span>
+                </>
               )}
-              <span className="small-text font-600 text-dark">{displayBrand}</span>
             </div>
 
             {isModal && onClose && (
@@ -127,7 +137,7 @@ const AuthLayout = React.memo(
           <button
             type="button"
             aria-label={onClose ? "Close" : "Home"}
-            onClick={handleSkip}
+            onClick={handleClose}
             className="absolute border-0 rounded-full flex items-center justify-center cursor-pointer z-10"
             style={{
               top: "16px",
@@ -140,20 +150,6 @@ const AuthLayout = React.memo(
             }}
           >
             <Icon name={onClose ? "Close" : "Menu"} width="16" height="16" stroke="#1e1b3a" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSkip}
-            className="absolute border-0 bg-transparent small-text font-600 text-dark cursor-pointer z-10 px-12 py-6 rounded-20"
-            style={{
-              bottom: "16px",
-              right: "16px",
-              background: "rgba(255, 255, 255, 0.55)",
-              backdropFilter: "blur(6px)",
-            }}
-          >
-            Skip now
           </button>
         </div>
       </div>

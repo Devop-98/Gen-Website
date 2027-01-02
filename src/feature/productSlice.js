@@ -70,6 +70,8 @@ export const normalizeProduct = (p) => {
     severity: p.severity || "pending",
     image: primaryImg || images[0] || "",
     images,
+    isTrending: Boolean(p.isTrending === true || p.isTrending === "true" || p.trending === true || p.trending === "true"),
+    trending: Boolean(p.isTrending === true || p.isTrending === "true" || p.trending === true || p.trending === "true"),
     createdby,
     createdBy: createdby,
     vendorBy: p.vendorBy || p.VendorBy || null,

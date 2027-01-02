@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useCallback } from 'react';
+import { memo, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Heading from '../../../components/layout/generic/Heading';
@@ -6,14 +6,19 @@ import Skeleton from '../../../components/common/Skeleton';
 import CardLayout, { useVendorCatalog } from '../../../components/layout/sections/CardLayout';
 import { slugify } from '../../../utils';
 
+const isTrendingItem = (item) => {
+  const flag = item?.isTrending ?? item?.trending;
+  return flag === true || flag === 'true';
+};
+
 const TrendingSection = () => {
   const navigate = useNavigate();
   const { activeProducts, productsLoading, isSkeleton } = useVendorCatalog({ withProducts: true });
 
-  const trendingProducts = useMemo(() => {
-    const flagged = activeProducts.filter((item) => item.trending);
-    return flagged.length ? flagged : activeProducts.slice(0, 6);
-  }, [activeProducts]);
+  const trendingProducts = useMemo(
+    () => activeProducts.filter(isTrendingItem),
+    [activeProducts]
+  );
 
   const handleSelect = useCallback((item) => {
     navigate(`/product/${slugify(item.name) || item.id || item._id}`, { state: { product: item } });
