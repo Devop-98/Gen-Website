@@ -2,8 +2,8 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Image from '../../../components/common/Image';
-import Container from '../../../components/common/Container';
 import Button from '../../../components/common/Button';
+import { ShrinkingHeadline } from '../../../components/common/animation';
 
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay } from 'swiper/modules';
@@ -97,7 +97,7 @@ const HeroSlider = React.memo(({ onNavigate }) => {
                                 <div className='w-full flex items-end px-50 py-90'>
                                     <div className="w-60">
                                         <p className="text-white font-400 headpara-text uppercase">{slide.tag}</p>
-                                        <TitleTag className="text-white font-500 large-text uppercase mt-6">{slide.title}</TitleTag>
+                                        <ShrinkingHeadline as={TitleTag} minScale={0.92} className="text-white font-500 large-text uppercase mt-6">{slide.title}</ShrinkingHeadline>
                                     </div>
                                     <div className="w-40 flex justify-end">
                                         <Button

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 
 import Container from '../../components/common/Container';
@@ -82,25 +82,23 @@ const ProductDetail = () => {
   const isMagnifyEnabled = flags.MAGNIFY;
   const isPrice = flags.PRICE;
   const isSkeleton = flags.SKELETON;
-  const { products, loading, getProducts, getProductById } = useProducts();
-  const { productCategories, getProductCategories } = useProductCategories();
+  const { products, loading, lastFetchedAt: productsLastFetchedAt, getProducts, getProductById } = useProducts();
+  const { productCategories, lastFetchedAt: categoriesLastFetchedAt, getProductCategories } = useProductCategories();
 
   const [apiVendorUser, setApiVendorUser] = useState(null);
   const [fetchedProduct, setFetchedProduct] = useState(null);
-  const [selectedImgIdx, setSelectedImgIdx] = useState(0);
-  const [selectedColor, setSelectedColor] = useState('Default');
+  const [imgSelection, setImgSelection] = useState({ key: '', value: 0 });
+  const [colorSelection, setColorSelection] = useState({ key: '', value: null });
   const [quantity, setQuantity] = useState(1);
-  const [activeDetailTab, setActiveDetailTab] = useState('specifications');
-  const [selectedGrades, setSelectedGrades] = useState([0, 1]);
+  const [tabSelection, setTabSelection] = useState({ key: '', value: 'specifications' });
+  const [gradeSelection, setGradeSelection] = useState({ key: '', value: [0, 1] });
   const [zoomOrigin, setZoomOrigin] = useState(null);
   const [isPackagingModalOpen, setIsPackagingModalOpen] = useState(false);
 
   const syncProductDetail = useCallback((force = false) => {
-    const stateProd = location.state?.product;
-    if (!force && stateProd) setFetchedProduct(stateProd);
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (force || !products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (force || !productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !products?.length || !productsLastFetchedAt) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !productCategories?.length || !categoriesLastFetchedAt) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
     if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
@@ -109,7 +107,7 @@ const ProductDetail = () => {
         })
         .catch(() => { });
     }
-    if (id && (force || !stateProd)) {
+    if (id) {
       getProductById?.(id)
         .then((res) => {
           const item = res?.product || res?.data || res;
@@ -117,7 +115,7 @@ const ProductDetail = () => {
         })
         .catch(() => { });
     }
-  }, [id, location.state, products?.length, productCategories?.length, users?.length, getProducts, getProductCategories, getProductById]);
+  }, [id, products?.length, productsLastFetchedAt, productCategories?.length, categoriesLastFetchedAt, users?.length, getProducts, getProductCategories, getProductById]);
 
   useEffect(() => {
     syncProductDetail(false);
@@ -144,12 +142,16 @@ const ProductDetail = () => {
   );
 
   const product = useMemo(() => {
-    const base = location.state?.product || fetchedProduct;
-    if (id) {
-      const matched = activeProducts.find((p) => matchBySlugOrId(p, id));
-      if (matched) return base ? { ...matched, ...base } : matched;
+    const stateProd = location.state?.product;
+    const liveMatched = id ? activeProducts.find((p) => matchBySlugOrId(p, id)) : null;
+    if (liveMatched && fetchedProduct) {
+      return new Date(fetchedProduct.updatedAt || 0) > new Date(liveMatched.updatedAt || 0)
+        ? { ...liveMatched, ...fetchedProduct }
+        : { ...fetchedProduct, ...liveMatched };
     }
-    return base || activeProducts[0] || null;
+    if (liveMatched) return stateProd ? { ...stateProd, ...liveMatched } : liveMatched;
+    if (fetchedProduct) return stateProd ? { ...stateProd, ...fetchedProduct } : fetchedProduct;
+    return stateProd || activeProducts[0] || null;
   }, [id, location.state, fetchedProduct, activeProducts]);
 
   const activeCategory = useMemo(() => {
@@ -174,16 +176,20 @@ const ProductDetail = () => {
 
   const productImages = useMemo(() => {
     if (!product) return DEFAULT_IMAGES;
-    if (Array.isArray(product.images) && product.images.length) return product.images;
-    return product.image ? [product.image] : DEFAULT_IMAGES;
+    const primary = resolveImagePath(product.image) ? [product.image] : [];
+    const gallery = (Array.isArray(product.images) ? product.images : []).filter((u) => Boolean(resolveImagePath(u)));
+    const valid = [...primary, ...gallery];
+    return valid.length ? valid : DEFAULT_IMAGES;
   }, [product]);
 
-  useEffect(() => {
-    setSelectedImgIdx(0);
-    setActiveDetailTab('specifications');
-    setSelectedGrades([0, 1]);
-    setSelectedColor(product?.colors?.[0] || 'Default');
-  }, [product]);
+  const productKey = String(product?._id || product?.id || product?.slug || id || '');
+  const selectedImgIdx = imgSelection.key === productKey && imgSelection.value < productImages.length ? imgSelection.value : 0;
+  const setSelectedImgIdx = useCallback((value) => setImgSelection({ key: productKey, value }), [productKey]);
+  const selectedColor = colorSelection.key === productKey && colorSelection.value !== null ? colorSelection.value : (product?.colors?.[0] || 'Default');
+  const setSelectedColor = useCallback((value) => setColorSelection({ key: productKey, value }), [productKey]);
+  const activeDetailTab = tabSelection.key === productKey ? tabSelection.value : 'specifications';
+  const setActiveDetailTab = useCallback((value) => setTabSelection({ key: productKey, value }), [productKey]);
+  const selectedGrades = gradeSelection.key === productKey ? gradeSelection.value : [0, 1];
 
   const breadcrumbs = useMemo(
     () => [
@@ -236,8 +242,14 @@ const ProductDetail = () => {
   }, [handleAddToCart, setIsCartOpen, navigate]);
 
   const handleToggleGrade = useCallback((idx) => {
-    setSelectedGrades((prev) => (prev.includes(idx) ? prev.filter((item) => item !== idx) : [...prev, idx]));
-  }, []);
+    setGradeSelection((prev) => {
+      const current = prev.key === productKey ? prev.value : [0, 1];
+      return {
+        key: productKey,
+        value: current.includes(idx) ? current.filter((item) => item !== idx) : [...current, idx],
+      };
+    });
+  }, [productKey]);
 
   const handleShare = useCallback(
     (platform) => {
@@ -273,7 +285,7 @@ const ProductDetail = () => {
       <Banner title="Product Overview" desc={productName} breadcrumbs={breadcrumbs} />
 
       <Container>
-        <div>
+        <div className='w-full'>
           {isSkeleton || (loading && !product) ? (
             <Skeleton variant="product-detail" />
           ) : (

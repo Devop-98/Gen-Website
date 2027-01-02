@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import compression from 'compression';
-import seoFiles, { fetchSsrStorePayload, matchCatalogItem, SOURCES, STATIC_ROUTES } from './server/seo-files.js';
+import { io } from 'socket.io-client';
+import seoFiles, { clearSeoFilesCache, fetchSsrStorePayload, matchCatalogItem, SOURCES, STATIC_ROUTES } from './server/seo-files.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,7 +23,32 @@ const port = process.env.PORT || 3000;
 const base = process.env.BASE || '/';
 
 const ssrCache = new Map();
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_TTL_MS = 10 * 1000;
+
+const API_URL = String(process.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const VENDOR_MOBILE = String(process.env.VITE_VENDOR || '').trim();
+try {
+  const ssrSocket = io(API_URL, {
+    path: '/socket.io',
+    auth: { website: true, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) },
+    query: { website: 'true', ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) },
+    transports: ['websocket', 'polling'],
+    reconnectionAttempts: 2,
+    reconnectionDelay: 5000,
+  });
+  ssrSocket.on('realtime:update', () => {
+    clearSeoFilesCache();
+    ssrCache.clear();
+  });
+  ssrSocket.on('connect_error', (err) => {
+    if (/unauthoriz|auth|jwt|token/i.test(String(err?.message || ''))) {
+      ssrSocket.io?.reconnection?.(false);
+      ssrSocket.disconnect();
+    }
+  });
+} catch {
+  /* ignore SSR socket setup failure */
+}
 
 let cachedTemplateHtml = '';
 let cachedTemplateMtime = 0;

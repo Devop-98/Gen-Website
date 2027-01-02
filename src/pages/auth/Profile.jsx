@@ -1,16 +1,19 @@
 import React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Icon from "../../components/common/Icon";
 import Image from "../../components/common/Image";
+import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 import Container from "../../components/common/Container";
 import Skeleton from "../../components/common/Skeleton";
 import FormBuilder from "../../components/forms/FormBuilder";
+import { TabGlide, TabPanelSlide } from "../../components/common/animation";
 import {
     getUserProfileApi,
     updateProfileApi,
     getUserByIdApi,
     updateUserApi,
+    getLeadsApi,
 } from "../../api";
 import { resetPasswordApi } from "../../api/endpoints/userApi";
 import {
@@ -18,14 +21,20 @@ import {
     setCurrentUser,
     resolveImagePath,
     fileToBase64,
+    formatDate,
+    slugify,
     showToast,
 } from "../../utils";
 import { useRoles } from "../../feature/roleSlice";
 import { useUsers, setUsersDirectly, userApi } from "../../feature/userSlice";
 import { useAuth, setAuthUser } from "../../feature/authSlice";
+import { useCart, useVendorConfig } from "../../feature";
+
+const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || "").trim();
 
 const PROFILE_TABS = [
     { id: "account", title: "Account Information", subtitle: "Change your information", icon: "Users" },
+    { id: "orders", title: "My Orders", subtitle: "Track order status & history", icon: "Bag" },
     { id: "address", title: "Address", subtitle: "Change your Address", icon: "MapPin" },
     { id: "password", title: "Password", subtitle: "Change your Password", icon: "Lock" },
 ];
@@ -371,6 +380,437 @@ const AddressSection = React.memo(({ profile, onUpdateAddress, saving }) => {
 });
 AddressSection.displayName = "AddressSection";
 
+const ORDER_STEPS = [
+    { key: "pending", label: "Order Placed" },
+    { key: "approved", label: "Approved" },
+    { key: "shipped", label: "Shipped" },
+    { key: "delivered", label: "Delivered" },
+];
+
+const ORDER_STATUS_META = {
+    pending: { label: "Pending", theme: "warning", step: 0 },
+    new: { label: "Pending", theme: "warning", step: 0 },
+    approved: { label: "Approved", theme: "info", step: 1 },
+    confirmed: { label: "Confirmed", theme: "info", step: 1 },
+    processing: { label: "Processing", theme: "info", step: 1 },
+    packed: { label: "Packed", theme: "info", step: 1 },
+    shipped: { label: "Shipped", theme: "info", step: 2 },
+    dispatched: { label: "Dispatched", theme: "info", step: 2 },
+    in_transit: { label: "In Transit", theme: "info", step: 2 },
+    delivered: { label: "Delivered", theme: "success", step: 3 },
+    completed: { label: "Delivered", theme: "success", step: 3 },
+    cancelled: { label: "Cancelled", theme: "danger", step: -1 },
+    canceled: { label: "Cancelled", theme: "danger", step: -1 },
+    rejected: { label: "Rejected", theme: "danger", step: -1 },
+    declined: { label: "Declined", theme: "danger", step: -1 },
+};
+
+const getOrderStatusKey = (order) => {
+    const raw = String(order?.orderStatus || order?.status || "pending").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    return ORDER_STATUS_META[raw] ? raw : "pending";
+};
+
+const formatCurrency = (val) => `₹${(Number(val) || 0).toFixed(2)}`;
+
+const OrderProgressTrack = React.memo(({ statusKey }) => {
+    const meta = ORDER_STATUS_META[statusKey] || ORDER_STATUS_META.pending;
+    if (meta.step < 0) {
+        return (
+            <div
+                className="rounded-10 p-12 mt-12 flex items-center gap-8"
+                style={{ background: "rgba(194, 27, 27, 0.08)", border: "1px solid rgba(194, 27, 27, 0.25)" }}
+            >
+                <Icon name="Close" width="16" height="16" stroke="var(--danger)" />
+                <p className="mini-text font-600 text-danger">This order was {meta.label.toLowerCase()}.</p>
+            </div>
+        );
+    }
+
+    const fillPct = (meta.step / (ORDER_STEPS.length - 1)) * 100;
+
+    return (
+        <div className="bg-forth rounded-10 p-12 mt-12">
+            <div className="relative flex items-start justify-between">
+                <div
+                    className="absolute"
+                    style={{
+                        top: "11px",
+                        left: "12%",
+                        right: "12%",
+                        height: "3px",
+                        background: "#e2e8f0",
+                        borderRadius: "999px",
+                        zIndex: 0,
+                    }}
+                >
+                    <div
+                        style={{
+                            width: `${fillPct}%`,
+                            height: "100%",
+                            background: meta.step === 3 ? "var(--success)" : "var(--primary)",
+                            borderRadius: "999px",
+                            transition: "width 0.35s ease",
+                        }}
+                    />
+                </div>
+
+                {ORDER_STEPS.map((st, idx) => {
+                    const reached = idx <= meta.step;
+                    const doneColor = meta.step === 3 ? "var(--success)" : "var(--primary)";
+                    return (
+                        <div key={st.key} className="relative flex flex-column items-center text-center" style={{ flex: 1, zIndex: 1 }}>
+                            <div
+                                className="rounded-full flex items-center justify-center"
+                                style={{
+                                    width: "24px",
+                                    height: "24px",
+                                    background: reached ? doneColor : "#ffffff",
+                                    border: `2px solid ${reached ? doneColor : "#cbd5e1"}`,
+                                    color: reached ? "#ffffff" : "#94a3b8",
+                                    fontSize: "11px",
+                                    fontWeight: "700",
+                                }}
+                            >
+                                {reached ? <Icon name="Check" width="12" height="12" stroke="#ffffff" strokeWidth="3" /> : idx + 1}
+                            </div>
+                            <span
+                                className={`mini-text mt-6 ${reached ? "font-600 text-dark" : "font-400 text-gray"}`}
+                                style={{ fontSize: "11px" }}
+                            >
+                                {st.label}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+});
+OrderProgressTrack.displayName = "OrderProgressTrack";
+
+const OrdersSection = React.memo(({ profile }) => {
+    const navigate = useNavigate();
+    const { addToCart } = useCart();
+    const { flags } = useVendorConfig();
+    const isPrice = flags.PRICE;
+
+    const [orders, setOrders] = React.useState([]);
+    const [loadingOrders, setLoadingOrders] = React.useState(true);
+    const [statusFilter, setStatusFilter] = React.useState("all");
+
+    const loadOrders = React.useCallback(() => {
+        getLeadsApi({
+            limit: 100,
+            isDeleted: false,
+            isActive: true,
+            website: true,
+            ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }),
+        })
+            .then((res) => {
+                const raw = res?.data?.leads || res?.leads || (Array.isArray(res?.data) ? res.data : []);
+                const userIds = new Set([profile._id, profile.id].filter(Boolean).map(String));
+                const userEmail = String(profile.email || "").trim().toLowerCase();
+                const userMobile = String(profile.mobile || "").replace(/\D/g, "").slice(-10);
+                const vendorDigits = VENDOR_MOBILE.replace(/\D/g, "").slice(-10);
+
+                const matched = (Array.isArray(raw) ? raw : [])
+                    .filter((lead) => {
+                        if (!lead || lead.isDeleted || lead.isActive === false) return false;
+                        const cat = String(lead.category || lead.type || lead.leadCategory || "").toLowerCase();
+                        const hasProducts = Array.isArray(lead.products) && lead.products.length > 0;
+                        if (cat !== "product" && !hasProducts) return false;
+
+                        if (vendorDigits) {
+                            const lvMobile = String(lead.vendorBy?.mobile || lead.clientKey || "").replace(/\D/g, "").slice(-10);
+                            if (lvMobile && lvMobile !== vendorDigits) return false;
+                        }
+
+                        const creatorId = String(lead.createdBy?._id || lead.createdBy?.id || lead.createdBy || "");
+                        const leadEmail = String(lead.email || lead.createdBy?.email || "").trim().toLowerCase();
+                        const leadMobile = String(lead.mobile || lead.createdBy?.mobile || "").replace(/\D/g, "").slice(-10);
+
+                        return (
+                            (creatorId && userIds.has(creatorId)) ||
+                            (userEmail && leadEmail === userEmail) ||
+                            (userMobile && leadMobile === userMobile)
+                        );
+                    })
+                    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+                setOrders(matched);
+            })
+            .catch(() => { })
+            .finally(() => setLoadingOrders(false));
+    }, [profile._id, profile.id, profile.email, profile.mobile]);
+
+    React.useEffect(() => {
+        loadOrders();
+        const onSync = (e) => {
+            const entityType = e?.detail?.entityType;
+            if (!entityType || entityType === "Lead") loadOrders();
+        };
+        window.addEventListener("realtime-entity-updated", onSync);
+        window.addEventListener("api-mutation-completed", onSync);
+        return () => {
+            window.removeEventListener("realtime-entity-updated", onSync);
+            window.removeEventListener("api-mutation-completed", onSync);
+        };
+    }, [loadOrders]);
+
+    const handleRefresh = React.useCallback(() => {
+        setLoadingOrders(true);
+        loadOrders();
+    }, [loadOrders]);
+
+    const filterTabs = React.useMemo(() => {
+        const counts = orders.reduce((acc, o) => {
+            const key = getOrderStatusKey(o);
+            const bucket = ORDER_STATUS_META[key]?.label?.toLowerCase() || "pending";
+            acc[bucket] = (acc[bucket] || 0) + 1;
+            return acc;
+        }, {});
+        return [
+            { key: "all", label: "All", count: orders.length },
+            ...["pending", "approved", "shipped", "delivered", "cancelled"]
+                .filter((k) => counts[k] > 0)
+                .map((k) => ({ key: k, label: k.charAt(0).toUpperCase() + k.slice(1), count: counts[k] })),
+        ];
+    }, [orders]);
+
+    const visibleOrders = React.useMemo(() => {
+        if (statusFilter === "all") return orders;
+        return orders.filter((o) => {
+            const key = getOrderStatusKey(o);
+            return (ORDER_STATUS_META[key]?.label || "").toLowerCase() === statusFilter;
+        });
+    }, [orders, statusFilter]);
+
+    const handleReorder = React.useCallback((order) => {
+        const items = Array.isArray(order?.products) ? order.products : [];
+        if (!items.length) return;
+        items.forEach((p) => {
+            addToCart({
+                id: p.id || p.productId || p.product,
+                productId: p.product || p.productId || p.id,
+                name: p.productName || p.name || "Product",
+                price: Number(p.price) || 0,
+                image: p.image || "",
+                color: p.color || "",
+                quantity: Math.max(1, Number(p.quantity) || 1),
+            });
+        });
+        showToast("Items added to cart", "success");
+        navigate("/cart");
+    }, [addToCart, navigate]);
+
+    return (
+        <div>
+            <SectionHeader
+                title="My Orders"
+                subtitle="Track your Cash on Delivery orders and live fulfilment status."
+                action={
+                    <Button
+                        type="button"
+                        version="v2"
+                        bg="forth"
+                        color="dark"
+                        icon="Refresh"
+                        text={loadingOrders ? "Refreshing..." : "Refresh"}
+                        disabled={loadingOrders}
+                        onClick={handleRefresh}
+                        className="border-ec rounded-30"
+                    />
+                }
+            />
+
+            <div className="mt-8 bg-white p-15 rounded-5 border-ec">
+                {filterTabs.length > 1 && (
+                    <TabGlide
+                        activeKey={statusFilter}
+                        mode="pill"
+                        className="inline-flex flex-wrap items-center gap-6 p-4 rounded-30 bg-forth border-ec mb-14"
+                    >
+                        {filterTabs.map((tab) => {
+                            const active = statusFilter === tab.key;
+                            return (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    data-tab-active={active ? "true" : "false"}
+                                    onClick={() => setStatusFilter(tab.key)}
+                                    className={`relative px-14 py-6 rounded-20 mini-text font-600 cursor-pointer border-0 bg-transparent transition-colors ${active ? "text-white" : "text-dark"}`}
+                                    style={{ zIndex: 1 }}
+                                >
+                                    {tab.label} ({tab.count})
+                                </button>
+                            );
+                        })}
+                    </TabGlide>
+                )}
+
+                {loadingOrders ? (
+                    <div className="flex flex-column gap-12">
+                        {[0, 1].map((idx) => (
+                            <div key={idx} className="border-ec rounded-10 p-16 flex flex-column gap-10">
+                                <div className="flex items-center justify-between">
+                                    <Skeleton width="180px" height="18px" />
+                                    <Skeleton width="90px" height="24px" borderRadius="20px" />
+                                </div>
+                                <Skeleton width="100%" height="58px" borderRadius="10px" />
+                                <Skeleton width="100%" height="64px" borderRadius="10px" />
+                            </div>
+                        ))}
+                    </div>
+                ) : !visibleOrders.length ? (
+                    <div className="text-center py-40 px-20 bg-forth rounded-10 border-ec">
+                        <div
+                            className="mx-auto rounded-full flex items-center justify-center"
+                            style={{ width: "60px", height: "60px", background: "#fdecee" }}
+                        >
+                            <Icon name="Bag" width="24" height="24" stroke="var(--primary)" />
+                        </div>
+                        <h4 className="title-text font-500 text-dark mt-14 capitalize">No orders yet</h4>
+                        <p className="mini-text text-gray mt-6">
+                            When you place a Cash on Delivery order, its live status will appear here.
+                        </p>
+                        <Button
+                            type="button"
+                            version="v1"
+                            bg="secondary"
+                            color="white"
+                            text="Explore products"
+                            onClick={() => navigate("/product")}
+                            className="rounded-30 mt-16 px-24"
+                        />
+                    </div>
+                ) : (
+                    <TabPanelSlide activeKey={statusFilter} className="flex flex-column gap-12">
+                        {visibleOrders.map((order) => {
+                            const orderId = order.id || String(order._id || "").slice(-6).toUpperCase();
+                            const statusKey = getOrderStatusKey(order);
+                            const statusInfo = ORDER_STATUS_META[statusKey] || ORDER_STATUS_META.pending;
+                            const items = Array.isArray(order.products) ? order.products : [];
+                            const totalQty = Number(order.quantity) || items.reduce((s, p) => s + (Number(p?.quantity) || 1), 0);
+                            const totalAmount = Number(order.totalAmount) || 0;
+                            const deliveryAddr = order.location || order.address || "";
+
+                            return (
+                                <div key={order._id || orderId} className="bg-white border-ec rounded-10 p-16 anim-growing-card">
+                                    <div className="flex sm-flex-column items-center sm-items-start justify-between gap-10 pb-12 bordb">
+                                        <div className="flex flex-wrap items-center gap-8">
+                                            <span className="px-10 py-4 rounded-5 bg-forth border-ec mini-text font-700 text-dark">
+                                                {orderId}
+                                            </span>
+                                            <span className="mini-text text-gray">
+                                                {order.createdAt ? formatDate(order.createdAt) : "Recent"}
+                                            </span>
+                                            <span className="mini-text text-gray">•</span>
+                                            <span className="mini-text font-500 text-dark">
+                                                {order.paymentMethod || "Cash on Delivery"}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex items-center gap-10">
+                                            {isPrice && totalAmount > 0 && (
+                                                <span className="mid-text font-700 text-dark">{formatCurrency(totalAmount)}</span>
+                                            )}
+                                            <Badge
+                                                text={statusInfo.label}
+                                                theme={statusInfo.theme}
+                                                dot
+                                                size="sm"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <OrderProgressTrack statusKey={statusKey} />
+
+                                    {items.length > 0 && (
+                                        <div className="flex flex-column gap-8 mt-12">
+                                            {items.map((item, idx) => {
+                                                const itemName = item.productName || item.name || "Product";
+                                                const itemQty = Math.max(1, Number(item.quantity) || 1);
+                                                const itemPrice = Number(item.price) || 0;
+                                                const targetSlug = slugify(itemName) || item.id || item.productId || item.product;
+                                                return (
+                                                    <div
+                                                        key={`${item.id || item.productId || idx}`}
+                                                        onClick={() => targetSlug && navigate(`/product/${targetSlug}`)}
+                                                        className="flex items-center justify-between gap-10 p-10 rounded-10 bg-forth cursor-pointer"
+                                                    >
+                                                        <div className="flex items-center gap-12" style={{ flex: 1, minWidth: 0 }}>
+                                                            <div
+                                                                className="rounded-5 overflow-hidden bg-white border-ec"
+                                                                style={{ width: "52px", height: "52px", flexShrink: 0 }}
+                                                            >
+                                                                <Image
+                                                                    src={resolveImagePath(item.image)}
+                                                                    alt={itemName}
+                                                                    width="52px"
+                                                                    height="52px"
+                                                                    hideFallbackText
+                                                                    className="w-full h-full object-cover flex"
+                                                                />
+                                                            </div>
+                                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                                <p className="small-text font-600 text-dark line-clamp1">{itemName}</p>
+                                                                <p className="mini-text text-gray mt-2">
+                                                                    Qty: {itemQty}
+                                                                    {isPrice && itemPrice > 0 ? ` × ${formatCurrency(itemPrice)}` : ""}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <p className="small-text font-700 text-dark" style={{ flexShrink: 0 }}>
+                                                            {isPrice && itemPrice > 0 ? formatCurrency(itemPrice * itemQty) : `×${itemQty}`}
+                                                        </p>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+
+                                    <div className="bordh pt-12 mt-12 flex sm-flex-column items-center sm-items-start justify-between gap-10">
+                                        <div className="flex items-center gap-6" style={{ flex: 1, minWidth: 0 }}>
+                                            <Icon name="MapPin" width="14" height="14" stroke="var(--gray)" />
+                                            <p className="mini-text text-gray line-clamp1">
+                                                {deliveryAddr || "Delivery address on file"} ({totalQty} {totalQty === 1 ? "item" : "items"})
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-8" style={{ flexShrink: 0 }}>
+                                            {items.length > 0 && (
+                                                <Button
+                                                    type="button"
+                                                    version="v2"
+                                                    bg="forth"
+                                                    color="dark"
+                                                    icon="Cart"
+                                                    text="Reorder"
+                                                    onClick={() => handleReorder(order)}
+                                                    className="border-ec rounded-30 mini-text"
+                                                />
+                                            )}
+                                            <Button
+                                                type="button"
+                                                version="v2"
+                                                bg="transparent"
+                                                color="primary"
+                                                text="Need Help?"
+                                                onClick={() => navigate("/connect")}
+                                                className="border-ec rounded-30 mini-text"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </TabPanelSlide>
+                )}
+            </div>
+        </div>
+    );
+});
+OrdersSection.displayName = "OrdersSection";
+
 const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerified, onVerify }) => (
     <div className="rounded-5 p-20 text-white relative overflow-hidden bg-primary">
         <div className="flex items-center gap-12">
@@ -484,10 +924,10 @@ const ProfileSkeleton = React.memo(() => (
 ));
 ProfileSkeleton.displayName = "ProfileSkeleton";
 
-const VALID_PROFILE_TABS = new Set(["account", "address", "password"]);
+const VALID_PROFILE_TABS = new Set(["account", "orders", "address", "password"]);
 
 const Profile = () => {
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { roles, getRoles, fetchRoles: fetchRolesList } = useRoles();
     const { users, resetPassword: resetPasswordUser, dispatch } = useUsers();
     const { user: authUser } = useAuth();
@@ -495,13 +935,11 @@ const Profile = () => {
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
     const requestedTab = searchParams.get("tab");
-    const [activeTab, setActiveTab] = React.useState(() =>
-        VALID_PROFILE_TABS.has(requestedTab) ? requestedTab : "account"
+    const activeTab = VALID_PROFILE_TABS.has(requestedTab) ? requestedTab : "account";
+    const setActiveTab = React.useCallback(
+        (tabId) => setSearchParams({ tab: tabId }, { replace: true }),
+        [setSearchParams]
     );
-
-    React.useEffect(() => {
-        if (VALID_PROFILE_TABS.has(requestedTab)) setActiveTab(requestedTab);
-    }, [requestedTab]);
     const [previewImage, setPreviewImage] = React.useState("");
 
     const fileInputRef = React.useRef(null);
@@ -792,7 +1230,7 @@ const Profile = () => {
                 setSaving(false);
             }
         },
-        [profile._id, profile.id, profile.email, profile.mobile, resetPasswordUser]
+        [profile._id, profile.id, profile.email, profile.mobile, resetPasswordUser, setActiveTab]
     );
 
     const handleUpdateAddress = React.useCallback(
@@ -827,8 +1265,8 @@ const Profile = () => {
             <div className="w-full py-50">
                 <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: "none" }} />
 
-                <div className="flex items-start gap-12 mt-90">
-                    <div className="grid-cols-1 gap-12 w-25">
+                <div className="flex md-flex-column sm-flex-column items-start gap-12 mt-90">
+                    <div className="grid-cols-1 gap-12 w-25 md-w-full sm-w-full">
                         <CompleteProfileCard
                             completionPercentage={completionPercentage}
                             isIdentityVerified={Boolean(profile.isOtpVerified)}
@@ -864,7 +1302,7 @@ const Profile = () => {
                         </div>
                     </div>
 
-                    <div className="w-75">
+                    <div className="w-75 md-w-full sm-w-full">
                         {activeTab === "account" && (
                             <AccountSection
                                 profile={accountProfile}
@@ -875,6 +1313,7 @@ const Profile = () => {
                                 fileInputRef={fileInputRef}
                             />
                         )}
+                        {activeTab === "orders" && <OrdersSection profile={profile} />}
                         {activeTab === "password" && <PasswordSection onUpdatePassword={handleUpdatePassword} saving={saving} />}
                         {activeTab === "address" && (
                             <AddressSection

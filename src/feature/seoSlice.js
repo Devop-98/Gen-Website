@@ -84,6 +84,8 @@ export const {
   clearSeoError,
   setCurrentSeo,
   setSeosDirectly,
+  upsertSeo,
+  removeSeo,
 } = entity.actions;
 
 export const {

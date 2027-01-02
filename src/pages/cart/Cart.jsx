@@ -32,13 +32,13 @@ const CART_SECTIONS = [
     Component: DetailSection,
     isEager: true,
     minHeight: '420px',
+    containerStyle: FORTH_STYLE,
     skeleton: <Skeleton variant="cart" />,
   },
   {
     id: 'trending',
     Component: TrendingSection,
     minHeight: '360px',
-    containerStyle: FORTH_STYLE,
     skeleton: <Skeleton variant="trending" count={5} />,
   },
   {

@@ -392,12 +392,12 @@ const CartDrawer = React.memo(({ isPrice, onNavigate }) => {
       isOpen={isCartOpen}
       onClose={closeCart}
     >
-      <div className="grid-cols-1 items-start gap-12 pb-20 mb-100 h-500 overflow-auto">
+      <div className="grid-cols-1 items-start gap-12 pb-20 h-500 overflow-auto">
         {cartItems.length > 0 ? (
-          <div className="grid-cols-1 gap-12 mt-10">
+          <div className="grid-cols-1 gap-12">
             {cartItems.map((item) => (
-              <div key={item.id} className="flex gap-12 items-center relative p-10 rounded-10 border-ec bg-white">
-                <div className="w-35 h-100px rounded-8 overflow-hidden bg-forth border-ec">
+              <div key={item.id} className="flex gap-12 items-center relative bg-forth p-10 rounded-5">
+                <div className="w-35 h-100px rounded-5 overflow-hidden bg-forth">
                   <Image src={resolveImagePath(item.image)} alt={item.name} className="flex w-full h-full object-cover" />
                 </div>
                 <div className="w-65">
@@ -411,14 +411,15 @@ const CartDrawer = React.memo(({ isPrice, onNavigate }) => {
                     {isPrice && <p className="small-text font-600 text-dark">₹{((Number(item.price) || 0) * item.quantity).toFixed(2)}</p>}
                   </div>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  icon="Trash"
+                  version='none'
+                  bg='transparent'
+                  color='gray'
                   aria-label="Remove item"
                   onClick={() => removeFromCart(item.id)}
-                  className="absolute top-10 right-10 cursor-pointer bg-transparent border-0"
-                >
-                  <Icon name="Trash" width="16" height="16" stroke="var(--danger)" />
-                </button>
+                  className="absolute top-0 right-0 my-8 mx-3"
+                />
               </div>
             ))}
           </div>
@@ -514,16 +515,20 @@ const MenuActionRow = ({ icon, label, onClick, className = "" }) => (
   </div>
 );
 
-const NotificationItem = React.memo(({ item, index, isLast, isAdmin, busyId, onRead, onAction }) => {
+const NotificationItem = React.memo(({ item, index, isLast, isAdmin, busyId, onRead, onAction, onOpenTarget }) => {
   const [bg, fg] = AVATAR_TONES[index % AVATAR_TONES.length];
   const avatarSrc = resolveImagePath(item.actorAvatar || "");
   const id = getNotifId(item);
   const showPendingActions = isAdmin && item.requiresAction && item.actionStatus === "pending";
   const resolvedBadge = item.actionStatus === "accepted" || item.actionStatus === "declined";
+  const statusLabel = item.entityType === "Lead" && item.actionStatus === "accepted" ? "Confirmed" : item.actionStatus;
 
   return (
     <div
-      onClick={() => item.unread && onRead(id)}
+      onClick={() => {
+        if (item.unread) onRead(id);
+        onOpenTarget?.(item);
+      }}
       style={{ borderBottom: isLast ? "none" : "1px solid #f1f5f9", transition: "background-color 0.15s ease" }}
       className="flex items-start gap-12 cursor-pointer p-10"
       onMouseEnter={onRowEnter}
@@ -546,7 +551,7 @@ const NotificationItem = React.memo(({ item, index, isLast, isAdmin, busyId, onR
         )}
         {!showPendingActions && resolvedBadge && (
           <span className="inline-block mt-4 mini-text font-600 capitalize" style={{ color: item.actionStatus === "accepted" ? "#15803d" : "#b91c1c" }}>
-            {item.actionStatus}
+            {statusLabel}
           </span>
         )}
       </div>
@@ -652,6 +657,12 @@ const HeaderActions = React.memo(
                           busyId={busyId}
                           onRead={markRead}
                           onAction={handleNotifAction}
+                          onOpenTarget={(item) => {
+                            if (item?.entityType === "Lead" || item?.servicePath?.startsWith("/profile")) {
+                              closeMenu();
+                              onNavigate(item?.servicePath?.startsWith("/profile") ? item.servicePath : "/profile?tab=orders");
+                            }
+                          }}
                         />
                       ))
                     ) : (
@@ -1072,8 +1083,8 @@ const Header = () => {
   const [apiVendorUser, setApiVendorUser] = React.useState(null);
   const { users } = useUsers();
   const { user: authUser, dispatch } = useAuth();
-  const { products, getProducts } = useProducts();
-  const { productCategories, getProductCategories } = useProductCategories();
+  const { products, lastFetchedAt: productsLastFetchedAt, getProducts } = useProducts();
+  const { productCategories, lastFetchedAt: categoriesLastFetchedAt, getProductCategories } = useProductCategories();
 
   const hasToken = isClient && Boolean(authUser && typeof localStorage !== "undefined" && localStorage.getItem("token"));
   const userKey = String(getAccountId(authUser));
@@ -1119,7 +1130,7 @@ const Header = () => {
       timer = window.setTimeout(() => refetchNotifications(), 750);
     };
     const onRealtime = (e) => {
-      if (e?.detail?.entityType === "Notification" || e?.detail?.data?.hasNotification) {
+      if (["Notification", "Lead"].includes(e?.detail?.entityType) || e?.detail?.data?.hasNotification) {
         refetchNotifications();
       }
     };
@@ -1257,8 +1268,8 @@ const Header = () => {
 
   const syncHeaderCatalog = React.useCallback((force = false) => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (force || !products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (force || !productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !products?.length || !productsLastFetchedAt) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !productCategories?.length || !categoriesLastFetchedAt) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
     if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
@@ -1267,7 +1278,7 @@ const Header = () => {
         })
         .catch(() => { });
     }
-  }, [getProducts, getProductCategories, products?.length, productCategories?.length, users?.length]);
+  }, [getProducts, getProductCategories, products?.length, productsLastFetchedAt, productCategories?.length, categoriesLastFetchedAt, users?.length]);
 
   React.useEffect(() => {
     if (fetchedRef.current) return;

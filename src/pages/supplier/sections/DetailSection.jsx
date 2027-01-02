@@ -102,11 +102,11 @@ const DetailSection = ({ supplierName, brandKey: propBrandKey }) => {
   const { users } = useUsers();
   const { flags } = useVendorConfig();
   const isSkeleton = flags.SKELETON;
-  const { products, loading: productsLoading, getProducts } = useProducts();
+  const { products, loading: productsLoading, lastFetchedAt: productsLastFetchedAt, getProducts } = useProducts();
 
   const fetchSupplierData = useCallback((force = false) => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (force || !products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
+    if (force || !products?.length || !productsLastFetchedAt) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
     if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
@@ -115,7 +115,7 @@ const DetailSection = ({ supplierName, brandKey: propBrandKey }) => {
         })
         .catch(() => {});
     }
-  }, [getProducts, products?.length, users?.length]);
+  }, [getProducts, products?.length, productsLastFetchedAt, users?.length]);
 
   useEffect(() => {
     fetchSupplierData(false);

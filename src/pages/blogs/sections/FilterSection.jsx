@@ -103,13 +103,13 @@ const FilterSection = React.memo(({ sidebarOnly = false, excludeBlogId, onBlogCl
   const { users } = useUsers();
   const { flags } = useVendorConfig();
   const isSkeleton = flags.SKELETON;
-  const { blogs, loading, getBlogs } = useBlogs();
-  const { blogCategories, getBlogCategories } = useBlogCategories();
+  const { blogs, loading, lastFetchedAt: blogsLastFetchedAt, getBlogs } = useBlogs();
+  const { blogCategories, lastFetchedAt: blogCatsLastFetchedAt, getBlogCategories } = useBlogCategories();
 
   const fetchBlogData = React.useCallback((force = false) => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (force || !blogs?.length) getBlogs({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
-    if (force || !blogCategories?.length) getBlogCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
+    if (force || !blogs?.length || !blogsLastFetchedAt) getBlogs({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
+    if (force || !blogCategories?.length || !blogCatsLastFetchedAt) getBlogCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
     if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
@@ -118,7 +118,7 @@ const FilterSection = React.memo(({ sidebarOnly = false, excludeBlogId, onBlogCl
         })
         .catch(() => {});
     }
-  }, [getBlogs, getBlogCategories, blogs?.length, blogCategories?.length, users?.length]);
+  }, [getBlogs, getBlogCategories, blogs?.length, blogsLastFetchedAt, blogCategories?.length, blogCatsLastFetchedAt, users?.length]);
 
   React.useEffect(() => {
     fetchBlogData(false);

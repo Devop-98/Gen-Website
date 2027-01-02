@@ -1,23 +1,24 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import Button from "../../common/Button";
+import { ShrinkingHeadline } from "../../common/animation";
 
 export const Heading = React.memo(
   ({ version = "v2", tag, title, subtitle, actionText, actionLink, className = "" }) => {
     if (!title && !tag) return null;
 
     return (
-      <div className={`flex items-end justify-between gap-12 ${className}`.trim()}>
+      <div className={`flex items-center justify-between gap-12 ${className}`.trim()}>
         <div>
           {tag && (
-            <p className="mini-text font-600 uppercase text-primary mb-4">
+            <p className="small-text font-500 uppercase text-primary mb-4">
               {tag}
             </p>
           )}
           {title && (
-            <h2 className={`${version === "v1" ? "title-text" : "head-text"} font-600 text-dark`}>
+            <ShrinkingHeadline as="h2" minScale={0.92} className={`${version === "v1" ? "head-text" : "head-text"} font-500 text-dark`}>
               {title}
-            </h2>
+            </ShrinkingHeadline>
           )}
           {subtitle && (
             <p className="small-text text-gray mt-4">{subtitle}</p>

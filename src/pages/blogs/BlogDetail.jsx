@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, memo, useMemo, useState, useEffect, useCallback } from 'react';
+import { lazy, Suspense, memo, useMemo, useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import LazySection from '../../components/common/LazySection';
@@ -35,7 +35,7 @@ const BlogDetail = () => {
   const navigate = useNavigate();
   const { flags } = useVendorConfig();
   const isSkeleton = flags.SKELETON;
-  const { blogs, loading, getBlogs, getBlogById } = useBlogs();
+  const { blogs, loading, lastFetchedAt: blogsLastFetchedAt, getBlogs, getBlogById } = useBlogs();
 
   const [fetchedBlog, setFetchedBlog] = useState(null);
   const [isMobileCategoryOpen, setIsMobileCategoryOpen] = useState(false);
@@ -43,12 +43,10 @@ const BlogDetail = () => {
   const blogParam = id || searchParams.get('id') || searchParams.get('slug');
 
   const syncBlogDetail = useCallback((force = false) => {
-    const stateBlog = location.state?.blog;
-    if (!force && stateBlog) setFetchedBlog(stateBlog);
-    if (force || !blogs?.length) {
+    if (force || !blogs?.length || !blogsLastFetchedAt) {
       getBlogs({ limit: 100, isDeleted: false, isActive: true, website: true, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
     }
-    if (blogParam && (force || !stateBlog)) {
+    if (blogParam) {
       getBlogById?.(blogParam)
         .then((res) => {
           const item = res?.blog || res?.data || res;
@@ -56,7 +54,7 @@ const BlogDetail = () => {
         })
         .catch(() => {});
     }
-  }, [blogParam, location.state, blogs?.length, getBlogs, getBlogById]);
+  }, [blogParam, blogs?.length, blogsLastFetchedAt, getBlogs, getBlogById]);
 
   useEffect(() => {
     syncBlogDetail(false);
@@ -78,18 +76,21 @@ const BlogDetail = () => {
   );
 
   const currentBlog = useMemo(() => {
-    if (location.state?.blog) return location.state.blog;
-    if (blogParam) {
-      const found = activeBlogs.find(
-        (b) =>
-          String(b.id) === String(blogParam) ||
-          String(b._id) === String(blogParam) ||
-          b.slug === blogParam ||
-          slugify(b.blogName || b.title || b.name || '') === blogParam
-      );
-      if (found) return found;
+    const liveMatched = blogParam
+      ? activeBlogs.find(
+          (b) =>
+            String(b.id) === String(blogParam) ||
+            String(b._id) === String(blogParam) ||
+            b.slug === blogParam ||
+            slugify(b.blogName || b.title || b.name || '') === blogParam
+        )
+      : null;
+    if (liveMatched && fetchedBlog) {
+      return new Date(fetchedBlog.updatedAt || 0) > new Date(liveMatched.updatedAt || 0)
+        ? { ...liveMatched, ...fetchedBlog }
+        : { ...fetchedBlog, ...liveMatched };
     }
-    return fetchedBlog || activeBlogs[0] || null;
+    return liveMatched || fetchedBlog || location.state?.blog || activeBlogs[0] || null;
   }, [location.state, blogParam, activeBlogs, fetchedBlog]);
 
   const blogTitle = currentBlog?.blogName || currentBlog?.title || currentBlog?.name || 'Engineering Insights';
@@ -256,20 +257,43 @@ const BlogDetail = () => {
                     <h3 className="text-dark uppercase mid-text font-600">
                       Reviews & Comments <span className="font-400 headmini-text">({String(comments.length).padStart(2, '0')})</span>
                     </h3>
-                    <div className="grid-cols-1 gap-12">
-                      {comments.map((c, idx) => (
-                        <div key={c.id || c._id || idx} className="flex gap-12 items-start py-30 bordb w-85 sm-w-full">
-                          <div className="w-15 sm-w-30">
-                            <Image src={resolveImagePath(c.avatar || c.image)} alt={c.name} width="100" height="100" className="object-cover flex rounded-full mx-auto" />
+                    {comments.length > 0 ? (
+                      <div className="grid-cols-1 gap-12">
+                        {comments.map((c, idx) => (
+                          <div key={c.id || c._id || idx} className="flex gap-12 items-start py-30 bordb w-85 sm-w-full">
+                            <div className="w-15 sm-w-30">
+                              <Image src={resolveImagePath(c.avatar || c.image)} alt={c.name} width="100" height="100" className="object-cover flex rounded-full mx-auto" />
+                            </div>
+                            <div className="w-85 sm-w-70">
+                              <h5 className="text-dark mid-text font-600 uppercase">{c.name}</h5>
+                              <Fields type="rating" value={c.rating || 5} disabled size={15} gap={2} className="mt-6" />
+                              <p className="small-text text-gray font-400 mt-12">{c.text}</p>
+                            </div>
                           </div>
-                          <div className="w-85 sm-w-70">
-                            <h5 className="text-dark mid-text font-600 uppercase">{c.name}</h5>
-                            <Fields type="rating" value={c.rating || 5} disabled size={15} gap={2} className="mt-6" />
-                            <p className="small-text text-gray font-400 mt-12">{c.text}</p>
-                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="mt-14 bg-forth border-ec rounded-10 p-30 text-center">
+                        <div
+                          className="mx-auto rounded-full flex items-center justify-center"
+                          style={{ width: '56px', height: '56px', background: '#fdecee' }}
+                        >
+                          <Icon name="Smile" width="24" height="24" stroke="var(--primary)" />
                         </div>
-                      ))}
-                    </div>
+                        <h4 className="mid-text font-600 text-dark mt-12">No reviews or comments yet</h4>
+                        <p className="small-text text-gray mt-4">
+                          Have feedback or questions about this article? Share your thoughts with our team.
+                        </p>
+                        <Button
+                          text="Share Feedback"
+                          version="v2"
+                          bg="primary"
+                          color="white"
+                          className="rounded-30 mt-14 mx-auto"
+                          onClick={() => navigate('/connect')}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 

@@ -17,6 +17,14 @@ const LIST_FALLBACK_KEYS = [
 
 const unwrapPayload = (res) => (res?.data !== undefined && !Array.isArray(res) ? res.data : res);
 
+const stableParamsKey = (params = {}) => {
+  if (!params || typeof params !== "object") return "";
+  const sorted = Object.keys(params)
+    .sort()
+    .map((k) => [k, params[k]]);
+  return JSON.stringify(sorted);
+};
+
 export const createEntitySlice = ({
   name,
   itemKey,
@@ -28,6 +36,7 @@ export const createEntitySlice = ({
   const capSingular = capitalize(singular || name);
   const capPlural = capitalize(plural || name);
   const itemsProp = itemKey || plural || name;
+  const inflightAll = new Map();
 
   const extractList = (res) => {
     const outer = res || {};
@@ -72,7 +81,15 @@ export const createEntitySlice = ({
     `${name}/fetch${capPlural}`,
     async (params = {}, { rejectWithValue }) => {
       try {
-        const res = await api.getAll(params);
+        const key = stableParamsKey(params);
+        let pending = inflightAll.get(key);
+        if (!pending) {
+          pending = Promise.resolve(api.getAll(params)).finally(() => {
+            inflightAll.delete(key);
+          });
+          inflightAll.set(key, pending);
+        }
+        const res = await pending;
         return extractList(res);
       } catch (err) {
         return rejectWithValue(err?.message || `Failed to fetch ${plural}`);
@@ -152,6 +169,7 @@ export const createEntitySlice = ({
     limit: 10,
     totalPages: 1,
     pagination: null,
+    lastFetchedAt: 0,
     loading: false,
     error: null,
   };
@@ -159,6 +177,8 @@ export const createEntitySlice = ({
   const clearErrorKey = `clear${capSingular}Error`;
   const setCurrentKey = `setCurrent${capSingular}`;
   const setDirectlyKey = `set${capPlural}Directly`;
+  const upsertKey = `upsert${capSingular}`;
+  const removeKey = `remove${capSingular}`;
 
   const slice = createSlice({
     name,
@@ -174,6 +194,45 @@ export const createEntitySlice = ({
         state[itemsProp] = Array.isArray(action.payload)
           ? action.payload.map(normalizer)
           : [];
+        state.lastFetchedAt = 0;
+      },
+      [upsertKey]: (state, action) => {
+        const normalized = normalizer(action.payload);
+        const recId = String(normalized?._id || normalized?.id || "").trim();
+        if (!recId) return;
+        const shouldRemove = Boolean(normalized?.isDeleted) || normalized?.isActive === false;
+        const idx = state[itemsProp].findIndex(
+          (item) => String(item?._id || "") === recId || String(item?.id || "") === recId
+        );
+        if (shouldRemove) {
+          if (idx !== -1) {
+            state[itemsProp].splice(idx, 1);
+            state.total = Math.max(0, state.total - 1);
+          }
+          return;
+        }
+        if (idx !== -1) {
+          state[itemsProp][idx] = { ...state[itemsProp][idx], ...normalized };
+        } else {
+          state[itemsProp].unshift(normalized);
+          state.total += 1;
+        }
+        state.lastFetchedAt = Date.now();
+      },
+      [removeKey]: (state, action) => {
+        const targetId = String(
+          typeof action.payload === "object"
+            ? action.payload?._id || action.payload?.id || ""
+            : action.payload || ""
+        ).trim();
+        if (!targetId) return;
+        const before = state[itemsProp].length;
+        state[itemsProp] = state[itemsProp].filter(
+          (item) => String(item?._id || "") !== targetId && String(item?.id || "") !== targetId
+        );
+        if (state[itemsProp].length < before) {
+          state.total = Math.max(0, state.total - 1);
+        }
       },
     },
     extraReducers: (builder) => {
@@ -190,6 +249,7 @@ export const createEntitySlice = ({
           state.limit = action.payload.limit;
           state.totalPages = action.payload.totalPages;
           state.pagination = action.payload.pagination;
+          state.lastFetchedAt = Date.now();
         })
         .addCase(fetchAllThunk.rejected, (state, action) => {
           state.loading = false;
@@ -239,6 +299,7 @@ export const createEntitySlice = ({
     [`select${capPlural}Limit`]: (state) => state[name]?.limit || 10,
     [`select${capPlural}TotalPages`]: (state) => state[name]?.totalPages || 1,
     [`select${capPlural}Pagination`]: (state) => state[name]?.pagination || null,
+    [`select${capPlural}LastFetchedAt`]: (state) => Number(state[name]?.lastFetchedAt || 0),
     [`selectCurrent${capSingular}`]: (state) => state[name]?.[`current${capSingular}`] || null,
   };
 
@@ -262,6 +323,7 @@ export const createEntitySlice = ({
       limit: useSelector(selectors[`select${capPlural}Limit`]),
       totalPages: useSelector(selectors[`select${capPlural}TotalPages`]),
       pagination: useSelector(selectors[`select${capPlural}Pagination`]),
+      lastFetchedAt: useSelector(selectors[`select${capPlural}LastFetchedAt`]),
       [`current${capSingular}`]: useSelector(selectors[`selectCurrent${capSingular}`]),
       [`get${capPlural}`]: React.useCallback((params) => dispatch(fetchAllThunk(params)).unwrap(), [dispatch]),
       [`get${capSingular}ById`]: React.useCallback((id) => dispatch(fetchByIdThunk(id)).unwrap(), [dispatch]),

@@ -291,14 +291,14 @@ const syncLink = (rel, href) => {
 
 const SEO = ({ page, path: propPath, title, description, keywords, image, type, noindex, breadcrumbs, product, article, faqs }) => {
   const location = useLocation();
-  const { seos, getSeos } = useSeos();
+  const { seos, lastFetchedAt: seosLastFetchedAt, getSeos } = useSeos();
   const { vendorUser } = useVendorConfig();
 
   const fetchSeos = useCallback((force = false) => {
-    if (force || !seos?.length) {
+    if (force || !seos?.length || !seosLastFetchedAt) {
       getSeos({ limit: 100, isDeleted: false, isActive: true, website: true, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => {});
     }
-  }, [getSeos, seos?.length]);
+  }, [getSeos, seos?.length, seosLastFetchedAt]);
 
   useEffect(() => {
     fetchSeos(false);

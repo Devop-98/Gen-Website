@@ -37,7 +37,8 @@ export const normalizeProductCategory = (c) => {
     id: String(id),
     categoryName: c.categoryName || c.name || c.title || "",
     iconName: c.iconName || c.icon || "",
-    avatar: c.image || c.avatar || "",
+    image: typeof c.image === "string" ? c.image.trim() : c.image || "",
+    avatar: (typeof c.image === "string" ? c.image.trim() : c.image) || c.avatar || "",
     count: c.count ?? c.productsCount ?? c.productCount ?? 0,
     createdby,
     createdBy: createdby,
@@ -78,6 +79,8 @@ export const {
   clearProductCategoryError,
   setCurrentProductCategory,
   setProductCategoriesDirectly,
+  upsertProductCategory,
+  removeProductCategory,
 } = entity.actions;
 
 export const {

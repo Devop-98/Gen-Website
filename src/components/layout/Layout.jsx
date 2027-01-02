@@ -1,9 +1,10 @@
 import React, { useMemo } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 
 import Header from "./Header";
 import Footer from "./Footer";
 import Button from "../common/Button";
+import { PageSlide } from "../common/animation";
 import { ToastContainer } from "../common/Toast";
 import { useVendorConfig } from "../../feature";
 import { SOCIAL_HANDLES_CONFIG, parseSocialArray } from "../../utils";
@@ -20,6 +21,7 @@ const SOCIAL_META = {
 };
 
 const Layout = () => {
+  const { pathname } = useLocation();
   const { vendorUser } = useVendorConfig();
 
   const socialItems = useMemo(() => {
@@ -37,9 +39,11 @@ const Layout = () => {
       <Header />
 
       <main className="w-full">
-        <React.Suspense fallback={null}>
-          <Outlet />
-        </React.Suspense>
+        <PageSlide routeKey={pathname}>
+          <React.Suspense fallback={null}>
+            <Outlet />
+          </React.Suspense>
+        </PageSlide>
       </main>
 
       {socialItems.length > 0 && (

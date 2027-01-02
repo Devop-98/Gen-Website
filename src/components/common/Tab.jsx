@@ -2,6 +2,7 @@
 import React from "react";
 
 import Icon from "./Icon";
+import { TabGlide, TabPanelSlide } from "./animation";
 import { getFirstValue } from "../../utils";
 
 const VARIANTS = {
@@ -14,25 +15,26 @@ const VARIANTS = {
     v2: {
         container: "gap-6 p-4 rounded-30 bg-tertiary w-max",
         item: "px-18 py-9 rounded-20 gap-7 font-500",
-        active: "bg-primary text-white",
+        active: "text-white",
         count: "text-white",
     },
     v3: {
         container: "gap-10 w-full",
         item: "px-16 py-10 rounded-5 gap-8 font-500",
-        active: "bg-primary text-white",
+        active: "text-white",
         count: "text-white",
     },
 };
 
-const TabItem = React.memo(({ name, count, icon, active, variant, isV1, value, onSelect }) => {
+const TabItem = React.memo(({ name, count, icon, active, variant, value, onSelect }) => {
     const handleClick = React.useCallback(() => onSelect?.(value), [onSelect, value]);
 
     return (
         <div
+            data-tab-active={active ? "true" : "false"}
             onClick={handleClick}
-            className={`cursor-pointer flex items-center ${variant.item} ${active ? variant.active : "text-gray font-500"}`}
-            style={isV1 ? { borderBottom: active ? "3px solid var(--primary)" : "", marginBottom: "-1px" } : undefined}
+            className={`relative cursor-pointer flex items-center transition-colors ${variant.item} ${active ? variant.active : "text-gray font-500"}`}
+            style={{ zIndex: 1 }}
         >
             {icon && (typeof icon === "string" ? <Icon name={icon} width="14" height="14" /> : <span className="center-div">{icon}</span>)}
             <p className="small-text">{name}</p>
@@ -87,7 +89,9 @@ const Tab = React.memo(({
     }, [normalizedTabs, currentTab]);
 
     const tabBar = (
-        <div
+        <TabGlide
+            activeKey={currentTab}
+            mode={key === "v1" ? "underline" : "pill"}
             className={`flex items-center ${variant.container} ${className}`}
             style={{ overflowX: "auto", whiteSpace: "nowrap", scrollbarWidth: "none", msOverflowStyle: "none", ...style }}
         >
@@ -99,12 +103,11 @@ const Tab = React.memo(({
                     icon={tab.icon}
                     value={tab.value}
                     variant={variant}
-                    isV1={key === "v1"}
                     active={currentTab === tab.value}
                     onSelect={handleSelect}
                 />
             ))}
-        </div>
+        </TabGlide>
     );
 
     if (activeContent == null) return tabBar;
@@ -112,9 +115,9 @@ const Tab = React.memo(({
     return (
         <div className="w-full">
             {tabBar}
-            <div className={contentClassName} style={contentStyle}>
+            <TabPanelSlide activeKey={currentTab} className={contentClassName} style={contentStyle}>
                 {activeContent}
-            </div>
+            </TabPanelSlide>
         </div>
     );
 });

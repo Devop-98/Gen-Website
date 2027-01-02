@@ -85,7 +85,7 @@ export const STATIC_ROUTES = [
 
 const listCache = new Map();
 
-export async function fetchList(name, ttl = 5 * 60_000) {
+export async function fetchList(name, ttl = 10_000) {
   const hit = listCache.get(name);
   if (hit && Date.now() - hit.ts < ttl) return hit.items;
   const src = SOURCES[name];

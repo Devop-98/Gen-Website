@@ -138,8 +138,8 @@ const OfferSection = () => {
       <Heading
         version="v2"
         tag="ENGINEERED PRODUCT PACKAGES"
-        title="Stainless Steel & Carbon Steel Seamless Pipes, Flanges & Pipe Fittings"
-        subtitle="Browse ASTM/ASME specified piping components from Jubilant Metal's product range."
+        title="Stainless Steel & Carbon Steel"
+        subtitle=""
       />
       <CardLayout
         version="slide"

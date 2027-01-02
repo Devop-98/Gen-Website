@@ -72,30 +72,36 @@ export const Image = React.memo(({
     ...props
 }) => {
     const resolved = resolveImagePath(src);
-    const [imgSrc, setImgSrc] = React.useState(resolved);
-    const [hasError, setHasError] = React.useState(!resolved);
-
-    React.useEffect(() => {
-        setImgSrc(resolved);
-        setHasError(!resolved);
-    }, [resolved]);
+    const imgRef = React.useRef(null);
+    const [imgState, setImgState] = React.useState({ forSrc: resolved, src: resolved, hasError: !resolved });
+    const imgSrc = imgState.forSrc === resolved ? imgState.src : resolved;
+    const hasError = imgState.forSrc === resolved ? imgState.hasError : !resolved;
 
     const handleError = React.useCallback(
         (e) => {
             const proxyUrl = getGitHubMediaProxyUrl(imgSrc);
             if (proxyUrl && proxyUrl !== imgSrc) {
-                setImgSrc(proxyUrl);
+                setImgState({ forSrc: resolved, src: proxyUrl, hasError: false });
                 return;
             }
             if (fallback && imgSrc !== fallback) {
-                setImgSrc(fallback);
+                setImgState({ forSrc: resolved, src: fallback, hasError: false });
                 return;
             }
-            setHasError(true);
+            setImgState({ forSrc: resolved, src: imgSrc, hasError: true });
             onError?.(e);
         },
-        [imgSrc, fallback, onError]
+        [resolved, imgSrc, fallback, onError]
     );
+
+    React.useEffect(() => {
+        const el = imgRef.current;
+        if (el && el.complete && el.naturalWidth === 0 && !hasError) {
+            const id = requestAnimationFrame(() => handleError());
+            return () => cancelAnimationFrame(id);
+        }
+        return undefined;
+    }, [imgSrc, hasError, handleError]);
 
     const isEager = loading === "eager" || fetchPriority === "high" || fetchpriority === "high";
     const computedRatio =
@@ -138,6 +144,7 @@ export const Image = React.memo(({
 
     return (
         <img
+            ref={imgRef}
             src={imgSrc || fallback}
             alt={alt}
             loading={loading}
@@ -176,26 +183,22 @@ export const ImageDiv = React.memo(
     }, ref) => {
         const bgImage = resolveImagePath(image);
         const isVideo = isVideoSrc(bgImage);
-        const [activeBg, setActiveBg] = React.useState(bgImage);
-        const [bgError, setBgError] = React.useState(!bgImage);
-
-        React.useEffect(() => {
-            setActiveBg(bgImage);
-            setBgError(!bgImage);
-        }, [bgImage]);
+        const [bgState, setBgState] = React.useState({ forBg: bgImage, src: bgImage, hasError: !bgImage });
+        const activeBg = bgState.forBg === bgImage ? bgState.src : bgImage;
+        const bgError = bgState.forBg === bgImage ? bgState.hasError : !bgImage;
 
         const handleBgError = React.useCallback(() => {
             const proxyUrl = getGitHubMediaProxyUrl(activeBg);
             if (proxyUrl && proxyUrl !== activeBg) {
-                setActiveBg(proxyUrl);
+                setBgState({ forBg: bgImage, src: proxyUrl, hasError: false });
                 return;
             }
             if (fallback && activeBg !== fallback) {
-                setActiveBg(fallback);
+                setBgState({ forBg: bgImage, src: fallback, hasError: false });
                 return;
             }
-            setBgError(true);
-        }, [activeBg, fallback]);
+            setBgState({ forBg: bgImage, src: activeBg, hasError: true });
+        }, [bgImage, activeBg, fallback]);
 
         return (
             <div ref={ref} className={`relative overflow-hidden ${className}`} {...props}>

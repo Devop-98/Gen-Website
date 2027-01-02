@@ -201,13 +201,13 @@ const FilterSection = ({ showSpecify = false }) => {
   const { users } = useUsers();
   const { flags } = useVendorConfig();
   const isSkeleton = flags.SKELETON;
-  const { products, loading, getProducts } = useProducts();
-  const { productCategories, getProductCategories } = useProductCategories();
+  const { products, loading, lastFetchedAt: productsLastFetchedAt, getProducts } = useProducts();
+  const { productCategories, lastFetchedAt: categoriesLastFetchedAt, getProductCategories } = useProductCategories();
 
   const fetchProductFilterData = React.useCallback((force = false) => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
-    if (force || !products?.length) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
-    if (force || !productCategories?.length) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !products?.length || !productsLastFetchedAt) getProducts({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
+    if (force || !productCategories?.length || !categoriesLastFetchedAt) getProductCategories({ ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) }).catch(() => { });
     if (VENDOR_MOBILE && (force || !users?.length)) {
       getUsersApi({ ...baseParams, mobile: VENDOR_MOBILE })
         .then((res) => {
@@ -216,7 +216,7 @@ const FilterSection = ({ showSpecify = false }) => {
         })
         .catch(() => { });
     }
-  }, [getProducts, getProductCategories, products?.length, productCategories?.length, users?.length]);
+  }, [getProducts, getProductCategories, products?.length, productsLastFetchedAt, productCategories?.length, categoriesLastFetchedAt, users?.length]);
 
   React.useEffect(() => {
     fetchProductFilterData(false);

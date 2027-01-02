@@ -83,6 +83,8 @@ export const {
   clearBlogError,
   setCurrentBlog,
   setBlogsDirectly,
+  upsertBlog,
+  removeBlog,
 } = entity.actions;
 
 export const {

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 import Image from '../../../components/common/Image';
 import Button from '../../../components/common/Button';
+import { CurtainReveal, ShrinkingHeadline } from '../../../components/common/animation';
 
 const AboutSection = React.memo(() => {
     const navigate = useNavigate();
@@ -16,9 +17,9 @@ const AboutSection = React.memo(() => {
                         Your Trusted Shipping Partner
                     </p>
 
-                    <h2 className="large-text font-500 text-dark uppercase">
+                    <ShrinkingHeadline as="h2" minScale={0.92} className="large-text font-500 text-dark uppercase">
                         Expert Ship Freight Services, Deliver Worldwide with Ease
-                    </h2>
+                    </ShrinkingHeadline>
                     <p className="para-text text-gray font-400 mt-12">
                         We specialize in global ocean freight solutions, offering full container load, less than container load, and bulk cargo shipping. With our trusted carrier network and years of expertise, we guarantee smooth operations, reliable schedules, and cost-effective delivery for businesses of all sizes.
                     </p>
@@ -34,7 +35,7 @@ const AboutSection = React.memo(() => {
 
                 </div>
 
-                <div className="relative rounded-10 overflow-hidden h-500 sm-h-360 w-full sm-mt-16">
+                <CurtainReveal className="relative rounded-10 overflow-hidden h-500 sm-h-360 w-full sm-mt-16">
                     <Image
                         src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&fm=webp&q=75"
                         alt="Ship Freight Services"
@@ -55,7 +56,7 @@ const AboutSection = React.memo(() => {
                         <span style={{ fontSize: '56px', fontWeight: '700', lineHeight: 1 }}>15</span>
                         <span className="font-500 small-text mt-8">Years of Excellence</span>
                     </div>
-                </div>
+                </CurtainReveal>
             </div>
         </div>
     );

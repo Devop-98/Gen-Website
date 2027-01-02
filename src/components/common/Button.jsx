@@ -1,5 +1,6 @@
-import React, { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
+import { AnimatedTick } from "./animation";
 
 const VERSION_CLASSES = {
   v0: "px-16 py-4 sm-px-12 sm-py-4 mini-text",
@@ -84,41 +85,46 @@ const Button = memo(({
   href,
   tooltip,
   cartAnimation,
+  tick,
+  tickText,
   ...props
 }) => {
   const [added, setAdded] = useState(false);
   const timerRef = useRef(null);
   const labelText = typeof text === "string" && text ? text : typeof children === "string" ? children : "";
   const isCartBtn = cartAnimation ?? /add\s*to\s*cart/i.test(labelText);
+  const hasTick = Boolean(isCartBtn || tick);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const handleClick = useCallback(
     (e) => {
       if (disabled) return;
-      if (isCartBtn) {
-        flyToCart(e.currentTarget);
+      if (hasTick) {
+        if (isCartBtn) flyToCart(e.currentTarget);
         setAdded(true);
         clearTimeout(timerRef.current);
         timerRef.current = setTimeout(() => setAdded(false), 1200);
       }
       onClick?.(e);
     },
-    [disabled, isCartBtn, onClick]
+    [disabled, hasTick, isCartBtn, onClick]
   );
 
   const activeIcon = added ? "Check" : icon;
   const activeStroke = added ? "#ffffff" : iconStroke || (isColor(color) ? color : style.color) || "currentColor";
-  const iconEl = activeIcon && (
+  const iconEl = added ? (
+    <AnimatedTick size={iconWidth} color="#ffffff" strokeWidth={iconStrokeWidth} />
+  ) : activeIcon ? (
     <Icon
       name={activeIcon}
       width={iconWidth}
       height={iconHeight}
       strokeWidth={iconStrokeWidth}
       stroke={activeStroke}
-      fill={added ? "none" : iconFill}
+      fill={iconFill}
     />
-  );
+  ) : null;
 
   if (version === "social3d") {
     const Tag = href ? "a" : "button";
@@ -171,7 +177,7 @@ const Button = memo(({
           : `1px solid ${toCssColor(borderToken)}`,
   };
 
-  const content = added ? "Added" : children || text;
+  const content = added ? (tickText || (isCartBtn ? "Added" : "Done")) : children || text;
   const versionClass = VERSION_CLASSES[version] ?? "w-full py-7 small-text";
 
   return (

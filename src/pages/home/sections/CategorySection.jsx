@@ -21,13 +21,13 @@ const CategorySection = memo(() => {
       <Heading
         version="v1"
         tag="PRODUCT SCOPE"
-        title="Stainless Steel & Carbon Steel Seamless Pipes, Flanges & Pipe Fittings"
-        subtitle="Direct mill stockholder and leading exporter of ASTM/ASME certified Stainless Steel and Carbon Steel piping solutions."
+        title="Stainless Steel & Carbon Steel"
+        subtitle=""
         actionText="View All"
         actionLink="/category"
       />
       {isSkeleton || (categoriesLoading && !activeCategories.length) ? (
-        <div className="grid-cols-6 md-grid-cols-3 sm-grid-cols-2 gap-12 mt-30">
+        <div className="grid-cols-6 md-grid-cols-3 sm-grid-cols-2 gap-12 mt-20">
           {Array.from({ length: 6 }, (_, idx) => (
             <div key={idx} className="bg-white border-ec rounded-5 p-20 flex flex-column items-center justify-center gap-12">
               <Skeleton variant="circle" width="72px" height="72px" />

@@ -2,6 +2,7 @@ import React from "react";
 
 import Fields from "./Fields";
 import Button from "../common/Button";
+import { SoftShake } from "../common/animation";
 import { isEquivalent, toFormData, validateFieldValue } from "./fieldsStyles";
 
 const TYPE_DEFAULTS = {
@@ -60,6 +61,7 @@ const FormBuilder = React.memo(
 
     const [form, setForm] = React.useState(initialValues);
     const [errors, setErrors] = React.useState({});
+    const [shakeTrigger, setShakeTrigger] = React.useState(0);
     const formRef = React.useRef(form);
 
     React.useEffect(() => {
@@ -129,6 +131,7 @@ const FormBuilder = React.memo(
 
         if (Object.keys(newErrors).length) {
           setErrors(newErrors);
+          setShakeTrigger((n) => n + 1);
           return;
         }
         onSubmit?.(submitType === "json" ? currentData : toFormData(currentData));
@@ -138,19 +141,21 @@ const FormBuilder = React.memo(
 
     return (
       <form onSubmit={handleSubmit} className="w-full">
-        <div className={`grid-cols-${col} sm-grid-cols-${smcol} gap-12 items-start`}>
-          {fields.map((field) => (
-            <Fields
-              key={field.name}
-              version={field.version || activeVersion}
-              {...field}
-              value={field.value !== undefined ? field.value : values?.[field.name] !== undefined ? values[field.name] : form[field.name]}
-              error={errors[field.name]}
-              onChange={(value) => handleChange(field.name, value)}
-              className={field.className || fieldClassName}
-            />
-          ))}
-        </div>
+        <SoftShake trigger={shakeTrigger}>
+          <div className={`grid-cols-${col} sm-grid-cols-${smcol} gap-12 items-start`}>
+            {fields.map((field) => (
+              <Fields
+                key={field.name}
+                version={field.version || activeVersion}
+                {...field}
+                value={field.value !== undefined ? field.value : values?.[field.name] !== undefined ? values[field.name] : form[field.name]}
+                error={errors[field.name]}
+                onChange={(value) => handleChange(field.name, value)}
+                className={field.className || fieldClassName}
+              />
+            ))}
+          </div>
+        </SoftShake>
 
         {children}
 

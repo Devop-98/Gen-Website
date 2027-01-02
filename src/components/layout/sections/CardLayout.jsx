@@ -9,50 +9,41 @@ import Fields from '../../forms/Fields';
 import Heading from '../generic/Heading';
 import { showToast } from '../../common/Toast';
 
-import { resolveImagePath, formatPrice, formatDate, slugify, findVendorByMobile, matchesVendorRef, unwrapUserList } from '../../../utils';
-import { useCart, useProducts, useProductCategories, useUsers, normalizeUser, useVendorConfig } from '../../../feature';
+import { resolveImagePath, formatPrice, formatDate, slugify, matchesVendorRef } from '../../../utils';
+import { useCart, useProducts, useProductCategories, useVendorConfig } from '../../../feature';
 
 const VENDOR_MOBILE = String(import.meta.env.VITE_VENDOR || '').trim();
 
 export const useVendorCatalog = ({ withProducts = false, withCategories = false } = {}) => {
   const { vendorUser, loading: vendorLoading, flags } = useVendorConfig();
-  const { products, loading: productsLoading, getProducts } = useProducts();
-  const { productCategories, loading: categoriesLoading, getProductCategories } = useProductCategories();
+  const { products, loading: productsLoading, lastFetchedAt: productsLastFetchedAt, getProducts } = useProducts();
+  const { productCategories, loading: categoriesLoading, lastFetchedAt: categoriesLastFetchedAt, getProductCategories } = useProductCategories();
 
-  const fetchCatalog = useCallback((force = false) => {
+  useEffect(() => {
     const baseParams = { limit: 100, isDeleted: false, isActive: true, website: true };
     const vendorParams = { ...baseParams, ...(VENDOR_MOBILE && { vendorMobile: VENDOR_MOBILE }) };
-    if (withProducts && (force || !products?.length)) getProducts(vendorParams).catch(() => {});
-    if (withCategories && (force || !productCategories?.length)) getProductCategories(vendorParams).catch(() => {});
-  }, [withProducts, withCategories, getProducts, getProductCategories, products?.length, productCategories?.length]);
-
-  useEffect(() => {
-    fetchCatalog(false);
-  }, [fetchCatalog]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const onRealtime = (e) => {
-      const entityType = e?.detail?.entityType;
-      if (!entityType || ['Product', 'ProductCategory'].includes(entityType)) {
-        fetchCatalog(true);
-      }
-    };
-    window.addEventListener('realtime-entity-updated', onRealtime);
-    return () => window.removeEventListener('realtime-entity-updated', onRealtime);
-  }, [fetchCatalog]);
+    if (withProducts && (!products?.length || !productsLastFetchedAt)) getProducts(vendorParams).catch(() => { });
+    if (withCategories && (!productCategories?.length || !categoriesLastFetchedAt)) getProductCategories(vendorParams).catch(() => { });
+  }, [withProducts, withCategories, getProducts, getProductCategories, products?.length, productsLastFetchedAt, productCategories?.length, categoriesLastFetchedAt]);
 
   const activeProducts = React.useMemo(
     () =>
       withProducts
         ? (products || [])
-            .filter((p) => p && !p.isBanner && !p.isDeleted && p.isActive !== false && matchesVendorRef(p, vendorUser, VENDOR_MOBILE))
-            .map((p) => ({
+          .filter((p) => p && !p.isBanner && !p.isDeleted && p.isActive !== false && matchesVendorRef(p, vendorUser, VENDOR_MOBILE))
+          .map((p) => {
+            const primary = typeof p.image === 'string' ? p.image.trim() : '';
+            const cleanImages = (Array.isArray(p.images) ? p.images : [])
+              .filter((u) => Boolean(resolveImagePath(u)));
+            return {
               ...p,
               id: String(p.id || p._id || ''),
               name: p.productName || p.name || p.title || 'Product',
+              image: primary || cleanImages[0] || '',
+              images: cleanImages,
               priceFormatted: p.priceFormatted || (p.rawPrice ? `₹${p.rawPrice}` : p.price),
-            }))
+            };
+          })
         : [],
     [withProducts, products, vendorUser]
   );
@@ -130,7 +121,7 @@ export const FeatureCard = memo(({
   return (
     <div
       onClick={() => handleCardClick?.(item)}
-      className={`h-350 sm-h-350 rounded-10 relative overflow-hidden cursor-pointer feature-card ${!isFluid ? 'flex-shrink-0' : 'w-full'}`}
+      className={`h-350 sm-h-350 rounded-10 relative overflow-hidden cursor-pointer feature-card anim-growing-card ${!isFluid ? 'flex-shrink-0' : 'w-full'}`}
       style={!isFluid ? { minWidth, maxWidth } : undefined}
     >
       <Image src={resolveImagePath(item.image)} alt={title} className="w-full h-full object-cover flex filter-b5" />
@@ -170,73 +161,6 @@ export const FeatureCard = memo(({
 });
 FeatureCard.displayName = 'FeatureCard';
 
-export const FeatureCard2 = memo(({ item, onClick, onSelect, className = '', imageHeight = 'h-250 sm-h-200' }) => {
-  const handleCardClick = onClick || onSelect;
-  if (!item) return null;
-  const title = item.title || item.name;
-  const description = item.description || item.subtitle;
-
-  return (
-    <div onClick={() => handleCardClick?.(item)} className={`w-full ${handleCardClick ? 'cursor-pointer' : ''} ${className}`.trim()}>
-      <Image src={resolveImagePath(item.image)} alt={title} className={`w-full ${imageHeight} object-cover flex rounded-10`} />
-      <h3 className="mid-text text-dark text-center font-600 uppercase mt-16">{title}</h3>
-      {description && <p className="small-text text-gray text-muted font-400 mt-4 text-center">{description}</p>}
-    </div>
-  );
-});
-FeatureCard2.displayName = 'FeatureCard2';
-
-export const FeatureCard3 = memo(({ item, onClick, onShopLook, minWidth, maxWidth, className = '' }) => {
-  const { addToCart } = useCart();
-  const [activeImage, setActiveImage] = useState(item?.image);
-  useEffect(() => { setActiveImage(item?.image); }, [item?.image]);
-  if (!item) return null;
-
-  const productImages = item.products ?? item.images?.slice(0, 2) ?? (item.image ? [item.image] : []);
-
-  return (
-    <div
-      style={minWidth || maxWidth ? { minWidth, maxWidth } : undefined}
-      className={`feed-card relative rounded-10 overflow-hidden h-400 cursor-pointer w-full ${minWidth || maxWidth ? 'flex-shrink-0' : ''} ${className}`.trim()}
-    >
-      <Image src={resolveImagePath(activeImage)} alt={item.title} className="feed-img w-full h-full object-cover flex" onClick={() => onClick?.(item)} />
-      <div className="absolute top-0 right-0">
-        <div className="bg-white rounded-full icon-lg m-15 flex items-center justify-center">
-          <Icon name="Instagram" width="18" height="18" className="text-danger" />
-        </div>
-      </div>
-      <div className="absolute bottom-0 left-0 w-full">
-        <div className="p-15">
-          {productImages.length > 0 && (
-            <div className="flex items-center gap-12">
-              {productImages.map((prodImg, idx) => (
-                <div
-                  key={idx}
-                  onClick={(e) => { e.stopPropagation(); setActiveImage(prodImg); }}
-                  className={`bg-white p-2 rounded-5 shadow-sm cursor-pointer transition-all ${activeImage === prodImg ? 'border-primary' : 'border-transparent'}`}
-                >
-                  <Image src={resolveImagePath(prodImg)} alt="Tagged Product" width="50px" height="50px" className="flex object-cover rounded-5" />
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="shop-look-btn-wrapper w-full">
-            <Button
-              onClick={(e) => { e.stopPropagation(); (onShopLook || addToCart)(item); }}
-              text={item.buttonText || 'Shop the Look'}
-              version="v3"
-              bg="white"
-              color="dark"
-              className="rounded-30 w-full"
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-});
-FeatureCard3.displayName = 'FeatureCard3';
-
 export const ProductCard = memo(({
   item,
   onClick,
@@ -269,7 +193,7 @@ export const ProductCard = memo(({
   const name = getProductTitle(item);
 
   return (
-    <div onClick={() => handleCardClick?.(item)} className={`cursor-pointer ${!isFluid ? 'flex-shrink-0' : 'w-full'}`} style={!isFluid ? { minWidth, maxWidth } : undefined}>
+    <div onClick={() => handleCardClick?.(item)} className={`cursor-pointer anim-growing-card rounded-10 ${!isFluid ? 'flex-shrink-0' : 'w-full'}`} style={!isFluid ? { minWidth, maxWidth } : undefined}>
       <div className="w-full overflow-hidden rounded-10 relative product-card" style={{ aspectRatio: '1 / 1' }}>
         {badge && (
           <div className="top-0 left-0 absolute z-2 product-badge">
@@ -334,8 +258,28 @@ export const ProductCard2 = memo(({
   const handleCardClick = onClick || onProductClick;
   if (!item) return null;
 
-  const variantImages = item.variants || item.images || [];
-  const activeImage = variantImages[selectedVariant] ?? item.image;
+  const primaryImage = resolveImagePath(item.image) ? item.image : '';
+  const galleryImages = [
+    ...(Array.isArray(item.variants) ? item.variants : []),
+    ...(Array.isArray(item.images) ? item.images : []),
+  ].filter((u) => Boolean(resolveImagePath(u)));
+  const variantImages = [
+    ...(primaryImage ? [primaryImage] : []),
+    ...galleryImages,
+  ];
+  const safeVariant = selectedVariant < variantImages.length ? selectedVariant : 0;
+  const activeImage = variantImages[safeVariant] || primaryImage || galleryImages[0] || '';
+  const preloadVariants = useCallback(() => {
+    if (typeof window === 'undefined' || typeof window.Image !== 'function' || variantImages.length <= 1) return;
+    variantImages.forEach((u) => {
+      const resolved = resolveImagePath(u);
+      if (resolved) {
+        const img = new window.Image();
+        img.decoding = 'async';
+        img.src = resolved;
+      }
+    });
+  }, [variantImages]);
   const price = getProductPrice(item);
   const rawOld = item.oldPrice || item.originalPrice;
   const oldPrice = rawOld ? (typeof rawOld === 'number' ? formatPrice(rawOld) : (item.oldPriceFormatted || item.originalPriceFormatted || formatPrice(rawOld))) : null;
@@ -343,7 +287,7 @@ export const ProductCard2 = memo(({
   const inStock = typeof item.inStock === 'boolean' ? item.inStock : Number(item.totalStock ?? item.stockCount ?? 1) > 0;
 
   return (
-    <div onClick={() => handleCardClick?.(item)} className={`cursor-pointer ${!isFluid ? 'flex-shrink-0' : 'w-full'}`} style={!isFluid ? { minWidth, maxWidth } : undefined}>
+    <div onMouseEnter={preloadVariants} onClick={() => handleCardClick?.(item)} className={`cursor-pointer anim-growing-card ${!isFluid ? '' : 'w-full'}`} style={!isFluid ? { minWidth, maxWidth } : undefined}>
       <div className="w-full rounded-5 relative overflow-hidden product-card" style={{ aspectRatio: '1 / 1' }}>
         <div className="absolute top-0 right-0 m-10 z-2 product-badge">
           <Badge text={inStock ? 'In stock' : 'Out of stock'} color={inStock ? 'success' : 'danger'} size="xs" shape="rounded" className="font-400" />
@@ -352,9 +296,9 @@ export const ProductCard2 = memo(({
         <AddToCartButton item={item} />
       </div>
 
-      <div className="pt-10">
-        <p className="mini-text text-gray font-500 uppercase">{item.vendor || item.category}</p>
-        <h3 className="headmini-text text-dark font-600 line-clamp1" title={name}>{name}</h3>
+      <div className="p-10">
+        <p className="mini-text text-gray font-400 uppercase">{item.vendor || item.category}</p>
+        <h3 className="headmini-text text-dark font-500 line-clamp1" title={name}>{name}</h3>
         <Fields type="rating" value={item.rating || 0} size={13} activeColor="#f59e0b" inactiveColor="#d1d5db" disabled className="mt-5" />
 
         {isPrice && price && (
@@ -365,13 +309,13 @@ export const ProductCard2 = memo(({
           </div>
         )}
 
-        {variantImages.length > 1 && (
+        {galleryImages.length > 0 && (
           <div className="flex items-center gap-6 mt-8">
             {variantImages.map((vUrl, vIdx) => (
               <div
                 key={vIdx}
                 onClick={(e) => { e.stopPropagation(); setSelectedVariant(vIdx); }}
-                className={`rounded-full cursor-pointer ${selectedVariant === vIdx ? 'border-primary' : 'border-gray'}`}
+                className={`rounded-full cursor-pointer ${safeVariant === vIdx ? 'border-primary' : 'border-gray'}`}
               >
                 <Image width="25px" height="25px" src={resolveImagePath(vUrl)} alt={`${name || 'Product'} view ${vIdx + 1}`} className="flex object-cover rounded-full p-3" />
               </div>
@@ -427,14 +371,14 @@ export const BlogCard = memo(({ item, post, data, onClick, onSelect, className =
         </div>
       </div>
 
-      <h2 className="text-dark font-600 head-text uppercase mt-12 sm-mt-6 line-clamp2 hover:text-primary transition-colors">
-        <Link to={detailUrl} state={{ blog }} onClick={triggerClick} className="cursor-pointer text-inherit">{blogTitle}</Link>
+      <h2 className="text-dark font-500 head-text uppercase mt-12 sm-mt-6 line-clamp2">
+        {blogTitle}
       </h2>
 
       <p className="text-gray font-400 para-text line-clamp3 mt-6">{blog.shortDesc || blog.excerpt || blog.description}</p>
 
       <div className="mt-16">
-        <Button text="Read More" version="v2" bg="primary" color="white" icon="ArrowUpRight" iconPosition="right" className="rounded-30 cursor-pointer" onClick={triggerClick} />
+        <Button text="Read More" version="v1" bg="dark" color="white" icon="ArrowUpRight" iconPosition="right" className="rounded-5 cursor-pointer" onClick={triggerClick} />
       </div>
     </article>
   );
@@ -443,23 +387,6 @@ BlogCard.displayName = 'BlogCard';
 
 export const CategoryGrid = memo(({ items = [], variant = 1, showAll = false, onCategoryClick }) => {
   if (!items.length) return null;
-
-  if (variant === 2) {
-    const visible = showAll ? items : items.slice(0, 6);
-    return (
-      <div className="grid-cols-6 sm-grid-cols-3 mt-30 gap-12">
-        {visible.map((cat, idx) => {
-          const title = cat.categoryName || cat.name || cat.title || 'Category';
-          return (
-            <div key={cat.id || cat._id || idx} className="px-12 py-16 border-ec rounded-10 cursor-pointer text-center" onClick={() => onCategoryClick?.(cat)}>
-              <Image src={resolveImagePath(cat.image || cat.avatar || cat.icon)} alt={title} width="110" height="110" loading={idx < 3 ? 'eager' : 'lazy'} fetchPriority={idx < 3 ? 'high' : undefined} className="flex object-cover rounded-full mx-auto" />
-              <p className="text-dark font-500 small-text text-center mt-18">{title}</p>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
 
   if (variant === 3) {
     const visible = showAll ? items : items.slice(0, 3);
@@ -501,7 +428,7 @@ export const CategoryGrid = memo(({ items = [], variant = 1, showAll = false, on
 
   const totalRows = Math.ceil(items.length / 6);
   return (
-    <div className="grid-cols-6 sm-grid-cols-3 mt-30 border-ec">
+    <div className="grid-cols-6 sm-grid-cols-3 mt-15 border-ec">
       {items.map((cat, index) => {
         const title = cat.categoryName || cat.name || cat.title || 'Category';
         const isLastInRow = (index + 1) % 6 === 0 || index === items.length - 1;
@@ -511,9 +438,9 @@ export const CategoryGrid = memo(({ items = [], variant = 1, showAll = false, on
             key={cat.id || cat._id || index}
             onClick={() => onCategoryClick?.(cat)}
             style={{ borderRight: isLastInRow ? 'none' : '1px solid #EBEBEB', borderBottom: isLastRow ? 'none' : '1px solid #EBEBEB' }}
-            className="p-25 sm-p-14 grid-cols-1 cursor-pointer"
+            className="p-25 sm-p-14 grid-cols-1 cursor-pointer anim-growing-card"
           >
-            <Image src={resolveImagePath(cat.image || cat.avatar || cat.icon)} alt={title} width="100px" height="100px" className="rounded-full object-cover flex mx-auto" />
+            <Image src={resolveImagePath(cat.image || cat.avatar || cat.icon)} alt={title} width={100} height={100} style={{ width: '100px', height: '100px' }} className="rounded-full object-cover flex mx-auto" />
             <p className="small-text text-center text-dark font-500 mt-16">{title}</p>
           </div>
         );
@@ -525,7 +452,6 @@ CategoryGrid.displayName = 'CategoryGrid';
 
 export const SlideLayout = memo(({
   version = 'slide',
-  col = 4,
   items = [],
   renderItem,
   cardVersion = 'product',
@@ -568,7 +494,6 @@ export const SlideLayout = memo(({
   }, []);
 
   useEffect(() => {
-    if (version === 'grid') return undefined;
     updateScrollState();
     window.addEventListener('resize', updateScrollState);
     let ro;
@@ -597,24 +522,12 @@ export const SlideLayout = memo(({
             key={item?.id || item?._id || idx}
             version={cardVersion}
             item={item}
-            isFluid={version === 'grid'}
             onClick={onItemClick ? () => onItemClick(item) : undefined}
             onSelect={onSelect}
             onCategoryClick={onCategoryClick}
           />
         )
       ));
-
-  if (version === 'grid') {
-    return (
-      <div className={className}>
-        {title && <Heading version={headingVersion} tag={tag} title={title} subtitle={subtitle} actionText={actionText} actionLink={actionLink} />}
-        <div className={`grid-cols-${col} sm-grid-cols-2 ${title ? 'mt-25' : ''}`} style={{ gap: `${gap}px` }}>
-          {content}
-        </div>
-      </div>
-    );
-  }
 
   const arrowStyle = (enabled) => ({
     opacity: enabled ? 1 : 0.4,
@@ -672,15 +585,13 @@ SlideLayout.displayName = 'SlideLayout';
 const SINGLE_CARDS = {
   blog: BlogCard,
   feature: FeatureCard,
-  feature2: FeatureCard2,
-  feature3: FeatureCard3,
   product2: ProductCard2,
   product: ProductCard,
 };
 
 const CardLayout = memo(({ version = 'product', ...props }) => {
   if (version === 'category') return <CategoryGrid {...props} />;
-  if (version === 'slide' || version === 'btnslide' || version === 'grid' || (Array.isArray(props.items) && !props.item)) {
+  if (version === 'slide' || version === 'btnslide' || (Array.isArray(props.items) && !props.item)) {
     return <SlideLayout version={version} {...props} />;
   }
   const Card = SINGLE_CARDS[version] || ProductCard;

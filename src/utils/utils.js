@@ -671,7 +671,21 @@ export const fileToBase64 = (file) =>
     reader.readAsDataURL(file);
   });
 
-const SOCIAL_KEYS = ["website", "gst", "instagram", "whatsapp", "facebook", "youtube", "linkedin", "twitter"];
+const SOCIAL_KEYS = [
+  "website",
+  "gst",
+  "instagram",
+  "whatsapp",
+  "facebook",
+  "youtube",
+  "linkedin",
+  "twitter",
+  "enquirycontact",
+  "enquiryemail",
+  "workinghours",
+];
+
+const normalizeSocialKey = (k) => String(k || "").replace(/[\s_-]+/g, "").trim().toLowerCase();
 
 const toExternalHref = (prefix, val) => {
   const s = String(val || "").trim();
@@ -705,8 +719,9 @@ export const SOCIAL_HANDLES_CONFIG = [
 export const parseSocialArray = (social = []) => {
   const out = Object.fromEntries(SOCIAL_KEYS.map((k) => [k, ""]));
   if (social && !Array.isArray(social) && typeof social === "object") {
-    SOCIAL_KEYS.forEach((k) => {
-      if (social[k]) out[k] = String(social[k]);
+    Object.entries(social).forEach(([rawK, rawV]) => {
+      const k = normalizeSocialKey(rawK);
+      if (k in out && rawV) out[k] = String(rawV);
     });
     return out;
   }
@@ -714,17 +729,17 @@ export const parseSocialArray = (social = []) => {
     if (typeof item === "string") {
       const idx = item.indexOf(":");
       if (idx > 0) {
-        const key = item.slice(0, idx).trim().toLowerCase();
+        const key = normalizeSocialKey(item.slice(0, idx));
         if (key in out) out[key] = item.slice(idx + 1).trim();
       }
     } else if (item && typeof item === "object") {
-      const namedKey = String(item.name || item.platform || item.type || item.key || "").trim().toLowerCase();
+      const namedKey = normalizeSocialKey(item.name || item.platform || item.type || item.key || "");
       const namedVal = item.url ?? item.value ?? item.handle ?? "";
       if (namedKey in out && namedVal) {
         out[namedKey] = String(namedVal);
       } else {
         Object.entries(item).forEach(([rawK, rawV]) => {
-          const key = String(rawK || "").trim().toLowerCase();
+          const key = normalizeSocialKey(rawK);
           if (key in out && rawV) out[key] = String(rawV);
         });
       }
@@ -935,6 +950,17 @@ export const buildDynamicMegaMenu = (categoriesList = [], productsList = [], res
   });
 
   return menu;
+};
+
+/** Returns vendor enquiry contact, enquiry email, working hours, and formatted address for Connect and Footer. */
+export const getVendorContactInfo = (vendorUser) => {
+  const social = parseSocialArray(vendorUser?.social);
+  return {
+    workingHours: String(social.workinghours || "").trim(),
+    enquiryContact: String(social.enquirycontact || "").trim(),
+    enquiryEmail: String(social.enquiryemail || "").trim(),
+    address: String(formatVendorAddress(vendorUser?.address) || "").trim(),
+  };
 };
 
 /** Returns an array of non-empty formatted addresses from user profile data. */

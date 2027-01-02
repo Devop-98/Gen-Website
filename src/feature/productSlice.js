@@ -52,6 +52,11 @@ export const normalizeProduct = (p) => {
   const id = p.id || (p._id?.$oid ? p._id.$oid : p._id) || "";
   const rawPrice = p.rawPrice ?? p.price;
   const createdby = p.createdby || p.createdBy || null;
+  const primaryImg = typeof p.image === "string" ? p.image.trim() : "";
+  const rawImgs = Array.isArray(p.images) ? p.images : [];
+  const images = rawImgs
+    .map((v) => (typeof v === "string" ? v.trim() : v))
+    .filter(Boolean);
   return {
     ...p,
     _id: p._id?.$oid ? p._id.$oid : p._id || id,
@@ -63,7 +68,8 @@ export const normalizeProduct = (p) => {
     stock: p.stock ?? `${p.totalStock ?? 0} ${p.unit || ""}`.trim(),
     unit: p.unit || "Pcs",
     severity: p.severity || "pending",
-    image: p.image || p.images?.[0] || "",
+    image: primaryImg || images[0] || "",
+    images,
     createdby,
     createdBy: createdby,
     vendorBy: p.vendorBy || p.VendorBy || null,
@@ -138,6 +144,8 @@ export const {
   clearProductError,
   setCurrentProduct,
   setProductsDirectly,
+  upsertProduct,
+  removeProduct,
 } = entity.actions;
 
 export const {

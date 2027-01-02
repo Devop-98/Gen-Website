@@ -1,0 +1,174 @@
+/* ======================= Shared Animation Primitives ======================= */
+
+.anim-growing-card {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease;
+  will-change: transform;
+}
+
+.anim-growing-card:hover {
+  transform: translateY(-4px) scale(1.015);
+  box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+}
+
+.anim-growing-card:active {
+  transform: translateY(-1px) scale(0.995);
+}
+
+.anim-shrink-headline {
+  display: inline-block;
+  transform-origin: left center;
+  transition: transform 0.16s ease-out;
+  will-change: transform;
+}
+
+@keyframes animTickPop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes animTickDraw {
+  0% {
+    stroke-dashoffset: 28;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.anim-tick-svg {
+  animation: animTickPop 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-tick-svg polyline {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: animTickDraw 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.04s forwards;
+}
+
+@keyframes animSoftShake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  40% {
+    transform: translate3d(5px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  80% {
+    transform: translate3d(3px, 0, 0);
+  }
+}
+
+.anim-soft-shake {
+  animation: animSoftShake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.anim-tab-glide-track {
+  position: relative;
+}
+
+.anim-tab-glide-indicator {
+  position: absolute;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  z-index: 0;
+}
+
+@keyframes animTabPanel {
+  from {
+    opacity: 0;
+    transform: translate3d(10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-tab-panel {
+  animation: animTabPanel 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes animPageSlide {
+  from {
+    opacity: 0.72;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-page-slide {
+  animation: animPageSlide 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes animCurtainReveal {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.anim-curtain-reveal {
+  animation: animCurtainReveal 0.65s cubic-bezier(0.77, 0, 0.175, 1) both;
+}
+
+.anim-curtain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--secondary, #090e18);
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.42s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.3s ease;
+}
+
+.anim-curtain-overlay.is-leaving {
+  transform: translate3d(0, -100%, 0);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-growing-card,
+  .anim-growing-card:hover,
+  .anim-shrink-headline,
+  .anim-tick-svg,
+  .anim-tick-svg polyline,
+  .anim-soft-shake,
+  .anim-tab-glide-indicator,
+  .anim-tab-panel,
+  .anim-page-slide,
+  .anim-curtain-reveal,
+  .anim-curtain-overlay {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+}

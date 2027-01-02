@@ -3,6 +3,7 @@ import React from "react";
 import Container from "../../common/Container";
 import Breadcrumb from "../../common/Breadcrumb";
 import Skeleton from "../../common/Skeleton";
+import { CurtainReveal, ShrinkingHeadline } from "../../common/animation";
 import { useVendorConfig } from "../../../feature";
 import { resolveImagePath, carpetBanner } from "../../../utils/imageResolver";
 
@@ -63,10 +64,10 @@ const Banner = ({ title, desc, style, breadcrumbs, productData, loading, bgImage
                 ...style
             }}
         >
-            <div className="relative w-full py-60 text-center">
-                <h2 className="text-white font-500 large-text text-center uppercase mt-40">
+            <CurtainReveal className="relative w-full py-60 text-center">
+                <ShrinkingHeadline as="h2" minScale={0.9} style={{ transformOrigin: "center center" }} className="text-white font-500 large-text text-center uppercase mt-40">
                     {mainHeading}
-                </h2>
+                </ShrinkingHeadline>
 
                 {desc && (
                     <p className="para-text text-white opacity-85 mt-8 max-w-600 mx-auto">
@@ -77,7 +78,7 @@ const Banner = ({ title, desc, style, breadcrumbs, productData, loading, bgImage
                 <div className="mt-8 flex justify-center">
                     <Breadcrumb items={itemsList} className="justify-center" />
                 </div>
-            </div>
+            </CurtainReveal>
         </Container>
     );
 };

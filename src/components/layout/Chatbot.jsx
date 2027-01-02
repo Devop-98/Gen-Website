@@ -8,10 +8,10 @@ const Chatbot = React.memo(() => {
   const [isOpen, setIsOpen] = React.useState(false);
 
   return (
-    <div className="fixed z-999" style={{ bottom: "24px", right: "10px" }}>
+    <div className="fixed z-99" style={{ bottom: "24px", right: "10px" }}>
       {isOpen && (
         <div
-          className="bg-white rounded-10 border-ec b-shadow mb-12 overflow-hidden"
+          className="bg-white rounded-10 relative z-999 mb-12 overflow-hidden"
           style={{ width: "300px", maxWidth: "calc(100vw - 24px)" }}
         >
           <div className="bg-primary text-white px-16 py-12 flex items-center justify-between">

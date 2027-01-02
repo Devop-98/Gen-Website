@@ -62,13 +62,7 @@ export const resolveImagePath = (path) => {
 
   const normalizedUrl = toRawGitHubUrl(trimmed);
   if (ABSOLUTE_URL_RE.test(normalizedUrl)) {
-    if (
-      GITHUB_RAW_URL_RE.test(normalizedUrl) &&
-      !/[?&]token=/i.test(normalizedUrl) &&
-      /^https?:\/\/raw\.githubusercontent\.com\/Devop-98\/Generic_Image\//i.test(
-        normalizedUrl,
-      )
-    ) {
+    if (/^https?:\/\/raw\.githubusercontent\.com\/Devop-98\/Generic_Image\//i.test(normalizedUrl)) {
       return getGitHubMediaProxyUrl(normalizedUrl);
     }
     return normalizedUrl;

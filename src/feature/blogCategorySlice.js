@@ -77,6 +77,8 @@ export const {
   clearBlogCategoryError,
   setCurrentBlogCategory,
   setBlogCategoriesDirectly,
+  upsertBlogCategory,
+  removeBlogCategory,
 } = entity.actions;
 
 export const {

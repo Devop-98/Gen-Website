@@ -88,6 +88,8 @@ export const {
   clearUserError,
   setCurrentUser: setCurrentUserRecord,
   setUsersDirectly,
+  upsertUser,
+  removeUser,
 } = entity.actions;
 
 export const {

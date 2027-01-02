@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 
 import Icon from '../../../components/common/Icon';
 import Skeleton from '../../../components/common/Skeleton';
@@ -11,8 +11,7 @@ import { useUsers, normalizeUser, useVendorConfig } from '../../../feature';
 import {
   buildLeadMeta,
   findVendorByMobile,
-  formatVendorAddress,
-  parseSocialArray,
+  getVendorContactInfo,
   sendEmail,
   unwrapUserList,
   useCurrentUser,
@@ -110,36 +109,32 @@ const DetailSection = memo(() => {
   }, [fetchVendor]);
 
   const contactDetails = useMemo(() => {
-    const social = parseSocialArray(vendorUser?.social);
-    const phone = vendorUser?.mobile || import.meta.env.VITE_PHONE || '+91 9820171740';
-    const email = vendorUser?.email || import.meta.env.VITE_EMAIL || 'info@jubilantmetal.com';
-    const address =
-      formatVendorAddress(vendorUser?.address) ||
-      import.meta.env.VITE_ADDRESS ||
-      'Shop No 6, A Wing, 1st Floor, Nakoda Mehta Sunshine Heights, Kakadwadi, Girgaon, Mumbai - 400004';
-    const whatsappVal = social.whatsapp || phone;
-    const whatsappDigits = String(whatsappVal).replace(/\D/g, '');
-    const contactName = vendorUser?.fullname || vendorUser?.name || import.meta.env.VITE_SITE_NAME || 'Director & Sales';
-    const gstText = social.gst ? `GSTIN: ${social.gst}` : 'Verified Business Supplier';
-
+    const { address, enquiryContact, enquiryEmail, workingHours } = getVendorContactInfo(vendorUser);
     return [
-      { icon: 'MapPin', title: 'Office & Registered Address', desc: address, sub: 'Maharashtra, India' },
-      { icon: 'Phone', title: 'Call Us (Director & Sales)', desc: phone, link: `tel:${String(phone).replace(/[^\d+]/g, '')}`, sub: `Contact Person: ${contactName}` },
-      {
-        icon: 'Phone',
-        title: 'WhatsApp Inquiries',
-        desc: whatsappVal,
-        link: whatsappDigits ? `https://wa.me/${whatsappDigits}` : undefined,
-        sub: 'Quick RFQ, Catalog & Dimension Charts',
+      address && {
+        icon: 'MapPin',
+        title: 'Address',
+        desc: address,
+        link: `https://maps.google.com/?q=${encodeURIComponent(address)}`,
       },
-      { icon: 'Mail', title: 'Email Us', desc: email, link: `mailto:${email}`, sub: gstText },
-      {
+      enquiryContact && {
+        icon: 'Phone',
+        title: 'Enquiry Contact',
+        desc: enquiryContact,
+        link: `tel:${enquiryContact.replace(/[^\d+]/g, '')}`,
+      },
+      enquiryEmail && {
+        icon: 'Mail',
+        title: 'Enquiry Email',
+        desc: enquiryEmail,
+        link: `mailto:${enquiryEmail}`,
+      },
+      workingHours && {
         icon: 'Clock',
         title: 'Working Hours',
-        desc: import.meta.env.VITE_WORKING_HOURS || 'Mon to Sat: 9:30 AM - 7:00 PM',
-        sub: import.meta.env.VITE_WEEKEND_HOURS || 'Sun: Closed',
+        desc: workingHours,
       },
-    ];
+    ].filter(Boolean);
   }, [vendorUser]);
 
   const handleFormSubmit = useCallback(async (data) => {
@@ -215,14 +210,14 @@ const DetailSection = memo(() => {
         />
 
         {isSkeleton || (loadingVendor && !vendorUser) ? (
-          <Skeleton variant="array-text" count={5} height="48px" className="mt-20" />
-        ) : (
+          <Skeleton variant="array-text" count={4} height="48px" className="mt-20" />
+        ) : contactDetails.length > 0 ? (
           <div className="grid-cols-1 gap-12 mt-20">
-            {contactDetails.map((item, idx) => (
-              <ContactItem key={idx} item={item} />
+            {contactDetails.map((item) => (
+              <ContactItem key={item.title} item={item} />
             ))}
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

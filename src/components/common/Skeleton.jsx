@@ -350,41 +350,47 @@ const Skeleton = React.memo(({
 
         case "cart":
             content = (
-                <div className={`w-full py-50 sm-py-20 ${className}`.trim()} style={style}>
-                    <div className="flex flex-column gap-8 mb-20">
-                        <BaseSkeleton width="200px" height="28px" />
-                        <BaseSkeleton width="260px" height="14px" />
+                <div className={`w-full py-40 sm-py-20 ${className}`.trim()} style={style}>
+                    <div className="flex items-end justify-between gap-12 mb-20">
+                        <div className="flex flex-column gap-6">
+                            <BaseSkeleton width="140px" height="28px" />
+                            <BaseSkeleton width="60px" height="14px" />
+                        </div>
+                        <BaseSkeleton width="130px" height="14px" />
                     </div>
-                    <div className="w-full flex sm-grid-cols-1 items-start gap-12">
-                        <div className="w-60 sm-w-full border-ec rounded-10 bg-white p-15 flex flex-column gap-14">
-                            {[0, 1, 2].map((idx) => (
-                                <div key={idx} className={`flex items-center gap-14 ${idx < 2 ? "pb-15 bordb" : ""}`}>
-                                    <BaseSkeleton width="96px" height="96px" borderRadius="8px" />
-                                    <div className="flex-1 flex flex-column gap-8">
-                                        <BaseSkeleton width="60%" height="16px" />
-                                        <BaseSkeleton width="32%" height="12px" />
-                                        <BaseSkeleton width="80px" height="16px" />
-                                        <div className="flex items-center gap-10 mt-4">
-                                            <BaseSkeleton width="92px" height="32px" borderRadius="6px" />
-                                            <BaseSkeleton width="90px" height="32px" borderRadius="8px" />
+                    <div className="w-full flex sm-grid-cols-1 items-start" style={{ gap: "20px" }}>
+                        <div className="w-65 sm-w-full flex flex-column gap-12">
+                            {[0, 1].map((idx) => (
+                                <div key={idx} className="bg-white border-ec rounded-10 p-18 flex items-center justify-between" style={{ gap: "16px" }}>
+                                    <div className="flex items-center" style={{ gap: "16px", flex: 1 }}>
+                                        <BaseSkeleton width="84px" height="84px" borderRadius="10px" />
+                                        <div className="flex flex-column gap-6" style={{ flex: 1 }}>
+                                            <BaseSkeleton width="90px" height="10px" />
+                                            <BaseSkeleton width="55%" height="16px" />
+                                            <BaseSkeleton width="110px" height="12px" />
+                                            <BaseSkeleton width="54px" height="12px" className="mt-4" />
                                         </div>
+                                    </div>
+                                    <div className="flex items-center" style={{ gap: "20px" }}>
+                                        <BaseSkeleton width="130px" height="40px" borderRadius="8px" />
+                                        <BaseSkeleton width="72px" height="18px" />
                                     </div>
                                 </div>
                             ))}
                         </div>
-                        <div className="w-40 sm-w-full flex flex-column gap-12">
-                            <div className="border-ec rounded-10 bg-white p-15 flex flex-column gap-10">
-                                <BaseSkeleton width="60%" height="16px" />
-                                <BaseSkeleton width="100%" height="64px" borderRadius="8px" />
-                                <BaseSkeleton width="100%" height="52px" borderRadius="8px" />
+                        <div className="w-35 sm-w-full bg-white border-ec rounded-10 p-20 flex flex-column gap-12">
+                            <div className="flex items-center justify-between">
+                                <BaseSkeleton width="130px" height="18px" />
+                                <BaseSkeleton width="70px" height="12px" />
                             </div>
-                            <div className="border-ec rounded-10 bg-white p-15 flex flex-column gap-10">
-                                <BaseSkeleton width="45%" height="18px" />
-                                <BaseSkeleton width="100%" height="14px" />
-                                <BaseSkeleton width="100%" height="14px" />
-                                <BaseSkeleton width="100%" height="44px" borderRadius="8px" />
-                                <BaseSkeleton width="100%" height="42px" borderRadius="30px" />
-                            </div>
+                            <BaseSkeleton width="80px" height="14px" />
+                            <BaseSkeleton width="160px" height="12px" />
+                            <BaseSkeleton width="100%" height="96px" borderRadius="10px" />
+                            <BaseSkeleton width="100%" height="14px" />
+                            <BaseSkeleton width="100%" height="14px" />
+                            <BaseSkeleton width="100%" height="22px" />
+                            <BaseSkeleton width="100%" height="56px" borderRadius="10px" />
+                            <BaseSkeleton width="100%" height="44px" borderRadius="30px" />
                         </div>
                     </div>
                 </div>

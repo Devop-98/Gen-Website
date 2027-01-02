@@ -16,40 +16,33 @@ import {
   getSocialLinks,
   SOCIAL_HANDLES_CONFIG,
   parseSocialArray,
-  formatVendorAddress,
+  getVendorContactInfo,
   getItemSlug
 } from '../../utils';
 
-const phoneVal = import.meta.env.VITE_PHONE?.trim();
-const emailVal = import.meta.env.VITE_EMAIL?.trim();
-const addressVal = import.meta.env.VITE_ADDRESS?.trim();
-const hoursVal = import.meta.env.VITE_WORKING_HOURS?.trim();
-
 const FooterTopBar = React.memo(({ show = true, vendorUser }) => {
-  const phone = vendorUser?.mobile || phoneVal;
-  const email = vendorUser?.email || emailVal;
-  const address = formatVendorAddress(vendorUser?.address) || addressVal;
+  const { workingHours, enquiryContact, enquiryEmail, address } = getVendorContactInfo(vendorUser);
   const topBarFeatures = [
-    hoursVal && {
-      icon: 'Support',
-      title: 'Customer Support',
-      text: hoursVal
+    workingHours && {
+      icon: 'Clock',
+      title: 'Working Hours',
+      text: workingHours
     },
-    phone && {
+    enquiryContact && {
       icon: 'Phone',
-      title: 'Call Us',
-      text: phone.startsWith('+') ? phone : `+91 ${phone}`,
-      link: `tel:${phone.replace(/[^\d+]/g, '')}`
+      title: 'Enquiry Contact',
+      text: enquiryContact,
+      link: `tel:${enquiryContact.replace(/[^\d+]/g, '')}`
     },
-    email && {
-      icon: 'Send',
-      title: 'Email Us',
-      text: email,
-      link: `mailto:${email}`
+    enquiryEmail && {
+      icon: 'Mail',
+      title: 'Enquiry Email',
+      text: enquiryEmail,
+      link: `mailto:${enquiryEmail}`
     },
     address && {
       icon: 'MapPin',
-      title: 'Distribution Hubs',
+      title: 'Address',
       text: address,
       link: `https://maps.google.com/?q=${encodeURIComponent(address)}`
     }
@@ -58,7 +51,7 @@ const FooterTopBar = React.memo(({ show = true, vendorUser }) => {
   if (!isVisible(show) || !topBarFeatures?.length) return null;
 
   return (
-    <div className={`grid-cols-${topBarFeatures.length} sm-grid-cols-1 gap-12 mb-20`}>
+    <div className={`grid-cols-${topBarFeatures.length} md-grid-cols-2 sm-grid-cols-1 gap-12 mb-20`}>
       {topBarFeatures.map((item, index) => {
         const isLast = index === topBarFeatures.length - 1;
         const cardStyle = {
